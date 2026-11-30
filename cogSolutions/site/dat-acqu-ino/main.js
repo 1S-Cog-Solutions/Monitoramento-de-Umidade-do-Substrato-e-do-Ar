@@ -20,16 +20,28 @@ const serial = async (
 ) => {
 
     //   conexão vm: 
-       let poolBancoDados = mysql.createPool(
+    //    let poolBancoDados = mysql.createPool(
+    //     {
+    //         host: '10.40.148.73',
+    //         user: 'cogSolutions',
+    //         password: 'Paris#2026',
+    //         database: 'cog_solutions',
+    //         port: 3307
+    //     }
+    // ).promise();
+    
+      let poolBancoDados = mysql.createPool(
         {
-            host: '10.40.148.73',
-            user: 'cogSolutions',
-            password: 'Paris#2026',
+            host: 'localhost',
+            user: 'root',
+            password: 'urubu100',
             database: 'cog_solutions',
-            port: 3307
+            port: 3306
         }
     ).promise();
-    
+
+
+
     // lista as portas seriais disponíveis e procura pelo Arduino
     const portas = await serialport.SerialPort.list();
     const portaArduino = portas.find((porta) => porta.vendorId == 2341 && porta.productId == 43);
