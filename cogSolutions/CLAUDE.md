@@ -1,120 +1,72 @@
-# CLAUDE.md — Cog Solutions
+# Cog Solutions
 
-Projeto de PI (Projeto e Inovação) do **Grupo 5 — ADS, SPTech, 2026**.
-Professores orientadores: Claudio Frizzarini e Julia.
-Integrantes: Enzo Fuchs Bento, Christian Miranda Correia, Mariana de Oliveira Soares, Paulo Henrique de Souza, Victor dos Passos Soares de Souza, Vitor Alexandre Osuna Arevalo.
+Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umidade do ar e umidade do substrato em câmaras de cultivo do champignon de Paris. O Arduino lê os sensores, a API dat-acqu-ino grava no MySQL (VM Linux) e o web-data-viz (Node.js) mostra dashboard, histórico e alertas com Chart.js. Não use tecnologias fora disso.
 
-Toda a comunicação, comentários de código, nomes de variáveis e textos da interface são em **português (pt-BR)**.
+## Hardware
+- DHT11 (pino 7): temperatura (0–50 °C) e umidade do ar (20–90%)
+- Sensor capacitivo de solo (A0): umidade do substrato, calibrado com seco = 550 e molhado = 230
+- O Arduino envia `umidadeAr;umidadeSolo;temperatura` pela serial (9600) a cada 2 s
 
-## O que é o projeto
+## Fases e faixas ideais
+- Incubação: 20–22 °C, ar 90–95%, substrato 65–70%
+- Indução (no banco: Casing): 23–25 °C, ar 90–95%, substrato 70–75%
+- Frutificação: 16–22 °C, ar 80–90%, substrato 60–65%
+- Compostagem e pasteurização ficam fora do escopo porque passam de 50 °C, além do limite do DHT11.
 
-**Cog Solutions** (empresa simulada) monitora **temperatura, umidade do ar e umidade do substrato** em câmaras de cultivo do **champignon de Paris (*Agaricus bisporus*)**. O produtor vê os dados num dashboard com histórico e recebe alertas quando um valor sai da faixa ideal da fase de cultivo.
+## Banco (cog_solutions)
+- Empresa (matriz/filial via FkMatriz, chaveAcesso) 1:N Usuario; Usuario 1:1 login (email e senha); Empresa 1:N Endereco
+- Empresa 1:N ambienteCultivo (câmara) 1:N sensor 1:N leitura (umidadeAr, umidadeSolo, Temperatura, dtHora)
+- Parametro: faixa mín/máx por empresa, fase e variável; lote: ciclo da câmara com fase_atual
+- Script oficial: `src/database/MonitoramentoCogumelo.sql` (recria tudo com DROP + dados de teste). O dashboard lê as views `vw_leitura_*` e `vw_grafico_*`.
+- As views filtram `fkSensor = 1` fixo: só a Câmara 01 (empresa 1, Cogumaster) tem dado real no site.
 
-Problema de negócio: o controle manual (baseado na experiência do produtor) não registra continuamente as condições, o que causa doenças (bacterial blotch / *Pseudomonas*), perda de qualidade e paralisação do crescimento. Perda estimada por falha de umidade: 15–30% de um lote de 500 kg a R$ 9,90/kg → R$ 742,50 a R$ 1.485,00 por lote, ~R$ 3.490 a R$ 6.980 por ano por sala.
+## Como trabalhar
+- Você pode implementar direto no código, mas SEMPRE diga antes o que pretende fazer e espere o OK.
+- Depois de implementar, liste cada alteração em uma linha: o que foi feito e por quê.
+- Nunca dê commits por conta própria.
+- Nunca escreva senhas ou credenciais neste arquivo nem em outros arquivos versionados.
 
-Cliente-alvo: produtores de **médio e grande porte** (várias câmaras, unidades matriz/filial).
+## Estilo
+- Siga o padrão do web-data-viz: rota → controller → model, com `var`, `function` e `.then/.catch`.
+- Nas queries novas, use placeholders `?` (como no `usuarioModel.js`).
+- Nomes de variáveis, funções e textos da interface em português.
 
-### Escopo
-- **Incluído:** coleta por sensores, armazenamento em MySQL, dashboard em tempo real + histórico, alertas por faixa configurada por fase, login/cadastro de usuários vinculados a uma empresa.
-- **Excluído:** automação de atuadores (ventilação/irrigação), app mobile, integração com ERP/vendas.
-- **Restrições:** arquitetura fixa (API de aquisição, API web, aplicação web, banco); uso obrigatório dos 2 sensores; entrega dentro do semestre.
+## web-data-viz (resumo)
+- Fluxo: `public/*.html` (fetch) → `src/routes` → `src/controllers` → `src/models` → `src/database/config.js` (credenciais do `.env`). O `app.js` registra as rotas.
+- Rodar o site: escolher o ambiente no topo do `app.js`, preencher `.env.dev`, `npm i`, `npm start` (ou `npm run dev` com nodemon).
+- Rodar a aquisição: `cd site/dat-acqu-ino`, `npm i`, `npm start` (porta 3300, Arduino no USB).
+- O template é do AquaTech: aquario, aviso, medida e empresa (minúsculo) não existem neste banco e precisam ser adaptados ou removidos.
 
-### Fases de cultivo e faixas ideais
-O DHT11 mede 0–50 °C (±2 °C) e 20–90% UR (±5%), então **compostagem e pasteurização (50–80 °C) ficam fora do escopo do protótipo**. Fases monitoradas:
+## Rotas que funcionam
+- `/usuarios/cadastrar`, `/usuarios/autenticar`
+- `/medidas/temperatura-atual`, `umidade-ar-atual`, `umidade-solo-atual` (views `vw_leitura_*`)
+- `/medidas/grafico-temperatura`, `grafico-umidade-ar`, `grafico-umidade-solo` (views `vw_grafico_*`, últimas 24 leituras, retornam `hora` e `valor`)
+- Quebradas (template AquaTech): `/avisos/*`, `/aquarios/*`, `/empresas/*`, `/medidas/ultimas/:id`, `/medidas/tempo-real/:id`.
 
-| Fase | Temperatura | UR do ar | Umidade do substrato |
-|---|---|---|---|
-| Incubação | 20–22 °C (ar) | 90–95% | 65–70% |
-| Indução / Casing | 23–25 °C | 90–95% | 70–75% |
-| Frutificação | 16–22 °C | 80–90% | 60–65% |
+## Login e sessão
+- Cadastro (`POST /usuarios/cadastrar`): nome, e-mail, senha e chave da empresa (`chaveAcesso`). Cria `Usuario` (admin = 0) e depois `login`.
+- Login (`POST /usuarios/autenticar`): só e-mail e senha (a chave não é conferida no login). Body usa `emailServer`/`senhaServer`.
+- Sessão no `sessionStorage`: `ID_USUARIO`, `EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`, `ADMIN_USUARIO`.
+- Usuário de teste do script SQL: `ana@cogumaster.com.br` / `Teste@123` (empresa Cogumaster, chave `COG-7K2M9X`).
 
-Obs.: o banco usa o nome **`Casing`** para a fase que o front-end (`visao-geral.js`) chama de **`Indução`**. Manter isso em mente ao cruzar dados.
+## Páginas (public/)
+- `index.html` (site institucional, `site.css`), `login.html` e `cadastro.html` (`cadastro.css`), `dashboard/calculadora.html` (calculadora pública).
+- `dashboard/dashboard.html`: visão geral. Usa `visao-geral.css` + `visao-geral.js`. Câmara 01 vem do banco (`/medidas/*`, atualiza a cada 5 s); Câmaras 02 e 03, KPIs de sensores e "alertas de hoje" são simulados no JS.
+- `dashboard/historico.html`: `dashboard.css` + `historico.css` + `dashboard.js` (dados 100% simulados; `historico.js` está vazio).
+- `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Alertas fixos no HTML (`<article class="alerta" data-status data-camara data-severidade>`); o JS só filtra e conta.
+- `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`).
+- Todas as páginas logadas: `sessao.js` (`validarSessao`/`limparSessao`) e `projecao.js` (zoom para TV/telão, base 1366×768; usa `--vh` no lugar de `100vh`).
+- A sidebar (menu, "Logado como", "Sistema online") é copiada em cada HTML: mudou numa página, mude nas quatro. O CSS dela existe em dois lugares: `visao-geral.css` (dashboard) e `dashboard.css` (demais).
+- Visual: fontes Barlow Condensed (títulos) e Manrope (texto); laranja `#e8622c`, sidebar `#1c1c1c`, verde `#2e8b5c`, vermelho `#d83939`. Variáveis em `:root` de cada CSS.
 
-## Arquitetura
+## Aquisição (site/dat-acqu-ino)
+- Procura o Arduino Uno pela USB (vendorId 2341, productId 43); lê `ar;solo;temp` e grava tudo numa linha de `leitura` com `fkSensor = 1`.
+- Credenciais do banco fixas no `main.js` (VM ou local, uma comentada). Troca para o banco local não deve ser commitada.
+- Também expõe `GET /sensores/UmidadeAr|UmidadeSolo|Temperatura` na porta 3300 (últimas 100 leituras em memória).
 
-```
-DHT11 (digital, pino 7) ─┐
-                          ├─> Arduino Uno ──serial 9600──> API Data Acquino (site/dat-acqu-ino, Node, porta 3300)
-Sensor capacitivo (A0) ──┘                                         │ INSERT INTO leitura
-                                                                   v
-                                     MySQL `cog_solutions` (VM Linux Lubuntu)
-                                                                   ^ SELECT (views)
-Produtor ──> Web Data Viz (app.js, Express) ──> public/ (HTML + JS + Chart.js)
-```
-
-Diagrama completo: `public/assets/docs/diagrama_solucao_tecnica.png`. Hospedagem planejada: PaaS (Railway/Render).
-
-## Estrutura do repositório
-
-```
-app.js                  Servidor Express (Web Data Viz). Escolhe .env ou .env.dev pela variável ambiente_processo
-src/
-  routes/               usuarios, medidas, empresas, avisos, aquarios, index
-  controllers/          Recebem req/res e chamam os models
-  models/               SQL cru via database.executar(sql, valores)
-  database/
-    config.js           Conexão mysql2 (lê DB_HOST, DB_DATABASE, DB_USER, DB_PASSWORD, DB_PORT)
-    MonitoramentoCogumelo.sql   Script principal: DDL + inserts + views (fonte da verdade do banco)
-    Joins apresentação.sql      Consultas de apresentação
-    Modelo.mwb          Modelo do MySQL Workbench
-public/
-  index.html, login.html, cadastro.html
-  dashboard/            dashboard, alertas, historico, calculadora, simulador
-  js/                   visao-geral.js (dashboard principal), alertas.js, sessao.js, validacaoSenha.js...
-  css/
-sensores/SensorDHT11eSolo.ino   Sketch do Arduino (DHT11 + solo)
-site/dat-acqu-ino/      API de aquisição (serialport → MySQL), projeto Node separado
-ChartJs/                Exemplo isolado de Chart.js
-```
-
-## Como rodar
-
-```bash
-# Web Data Viz (raiz)
-npm install
-npm start        # ou: npm run dev (nodemon)
-
-# API de aquisição (Arduino conectado via USB)
-cd site/dat-acqu-ino
-npm install
-npm start        # porta 3300; endpoints /sensores/UmidadeAr, /UmidadeSolo, /Temperatura
-```
-
-- Banco: rodar `src/database/MonitoramentoCogumelo.sql` no MySQL (ele faz DROP e recria as tabelas).
-- `.env.dev` precisa de `AMBIENTE_PROCESSO=desenvolvimento`, `APP_PORT`, `APP_HOST`, `DB_*`. Sem `AMBIENTE_PROCESSO` válido, `config.js` rejeita toda query.
-- O Arduino é encontrado pelo `vendorId 2341` / `productId 43` (Uno original). Clones podem ter outro ID.
-
-## Banco de dados (`cog_solutions`)
-
-- `Empresa` (matriz/filial via `FkMatriz`, `chaveAcesso` única usada no cadastro)
-- `Usuario` (`fkEmpresa`, `fkResponsavel`, `admin` 0/1) ↔ `login` (1:1, guarda email e senha)
-- `ambienteCultivo` (câmara, por empresa) → `sensor` (tipo `DHT11` / `Capacitivo - Substrato`, status) → `leitura` (`umidadeAr`, `umidadeSolo`, `Temperatura`, `dtHora`)
-- `Parametro` (faixa min/max por empresa + fase + variável; `faixa_ideal` ∈ `umidadeAr`, `umidadeSolo`, `temperatura`)
-- `lote` (ciclo por câmara, `fase_atual`, `dt_final` NULL = em andamento)
-- `Endereco` (por empresa)
-- Views do dashboard: `vw_leitura_faixa_temperatura`, `vw_leitura_umidade_ar`, `vw_leitura_umidade_solo` (última leitura) e `vw_grafico_*` (últimas 24 leituras). **Todas fixam `fkSensor = 1`.**
-
-## Convenções
-
-- Padrão do template SPTech web-data-viz: **rota → controller → model**, `var`/`function`, promises com `.then/.catch`. Siga o mesmo estilo nos arquivos novos.
-- Controllers respondem `200` com dados, `204` sem resultado, `400` validação, `500` erro de SQL.
-- Nas queries novas, use **placeholders `?`** com o array de valores (como em `usuarioModel.js`), não interpolação de string.
-- Sessão do front fica em `sessionStorage` (`EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`); `sessao.js` redireciona para o login se vazio.
-- Formato serial do Arduino: `umidadeAr;umidadeSolo;temperatura` por linha. Se mudar a ordem no `.ino`, mude o `split(';')` em `site/dat-acqu-ino/main.js`.
-- Calibração do sensor de solo: `ValorAr = 550` (seco), `ValorAgua = 230` (molhado) → mapeado para 0–100%.
-
-## Pontos de atenção conhecidos
-
-- `aquarioModel`, `avisoModel`, `empresaModel` e as rotas `/medidas/ultimas` e `/medidas/tempo-real` vêm do template e consultam tabelas que **não existem** neste banco (`aquario`, `aviso`, `medida`, `empresa` minúsculo). Precisam ser adaptadas ou removidas.
-- `public/js/visao-geral.js` ainda usa **dados simulados** para 3 câmaras, além de buscar `/medidas/*` reais.
-- `public/js/historico.js` está vazio.
-- `site/dat-acqu-ino/main.js` tem **credenciais do banco hardcoded** e insere sempre com `fkSensor = 1`. O ideal é mover isso para variáveis de ambiente.
-- `.gitignore` não ignora `.env`/`.env.dev`. Não commitar credenciais.
-- Senhas ficam em texto puro na tabela `login` (VARCHAR 50).
-- O `.ino` lê a cada 2 s; a documentação prevê intervalo de 5–10 min em produção.
-- O DHT11 mede só até 90% UR, abaixo dos 90–95% exigidos em incubação/indução. Isso é uma limitação reconhecida do protótipo.
-- `main.js` usa `parseInt` na umidade do solo (perde a casa decimal).
-
-## Evolução futura (fora do escopo atual)
-
-Controle ativo com atuadores; sensores de faixa maior para compostagem/pasteurização; recomendações automáticas no dashboard; irrigação sob demanda; alertas via WhatsApp/app; adaptação para shiitake e shimeji.
+## Pontos de atenção (dívida conhecida)
+- Faixas ideais no front estão fixas no JS (`faixas` em `visao-geral.js`; `dashboard.js` usa substrato máx. 80, diferente das fases). A tabela `Parametro` ainda não é lida pelo site.
+- O front chama a fase de "Indução"; o banco usa `'Casing'`.
+- Senhas em texto puro; só `usuarioModel.js` usa `?`; os outros models montam SQL por concatenação.
+- `config.js` abre uma conexão por query e faz `console.log` de todo resultado.
+- Pastas fora de `cogSolutions/` (`/public`, `Entregável - Grupo`) e `cogSolutions/ChartJs/` são cópias antigas ou testes; o código ativo está em `cogSolutions/`.
