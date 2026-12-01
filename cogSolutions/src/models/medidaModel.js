@@ -27,61 +27,121 @@ function buscarMedidasEmTempoReal(idAquario) {
     return database.executar(instrucaoSql);
 }
 
-function buscarTemperaturaAtual() {
+// ===== Views da dashboard (src/database/views-dashboard.sql) =====
+// Todas filtram por empresa e câmara, para cada cliente ver só os próprios dados.
 
-    var instrucaoSql = `SELECT Temperatura AS temperatura FROM vw_leitura_faixa_temperatura`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+// Última leitura de cada sensor da empresa (cards de leitura atual).
+// Vem da mais antiga para a mais nova: o front fica com a última de cada variável por câmara.
+function buscarUltimaLeitura(idEmpresa) {
+    var instrucaoSql = `
+        SELECT * FROM vw_ultima_leitura
+        WHERE idEmpresa = ?
+        ORDER BY dtHora, idLeitura;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa]);
 }
 
-function buscarUmidadeArAtual() {
-
-    var instrucaoSql = `SELECT umidadeAr AS umidade FROM vw_leitura_umidade_ar`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+// Gráficos: as 24 leituras mais recentes (o controller põe na ordem da mais antiga para a mais nova)
+function buscarGraficoTemperatura(idEmpresa, idAmbiente) {
+    var instrucaoSql = `
+        SELECT hora, temperatura AS valor FROM vw_historico_leituras
+        WHERE idEmpresa = ? AND idAmbiente = ? AND temperatura IS NOT NULL
+        ORDER BY dtHora DESC, idLeitura DESC LIMIT 24;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa, idAmbiente]);
 }
 
-function buscarUmidadeSoloAtual() {
-
-    var instrucaoSql = `SELECT umidadeSolo AS umidade FROM vw_leitura_umidade_solo`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+function buscarGraficoUmidadeAr(idEmpresa, idAmbiente) {
+    var instrucaoSql = `
+        SELECT hora, umidadeAr AS valor FROM vw_historico_leituras
+        WHERE idEmpresa = ? AND idAmbiente = ? AND umidadeAr IS NOT NULL
+        ORDER BY dtHora DESC, idLeitura DESC LIMIT 24;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa, idAmbiente]);
 }
 
-function buscarGraficoTemperatura() {
-
-    var instrucaoSql = `SELECT hora, temperatura AS valor FROM vw_grafico_temperatura`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+function buscarGraficoUmidadeSolo(idEmpresa, idAmbiente) {
+    var instrucaoSql = `
+        SELECT hora, umidadeSolo AS valor FROM vw_historico_leituras
+        WHERE idEmpresa = ? AND idAmbiente = ? AND umidadeSolo IS NOT NULL
+        ORDER BY dtHora DESC, idLeitura DESC LIMIT 24;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa, idAmbiente]);
 }
 
-function buscarGraficoUmidadeAr() {
-
-    var instrucaoSql = `SELECT hora, umidadeAr AS valor FROM vw_grafico_umidade_ar`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+// Média, mínimo e máximo por dia da câmara, nos últimos "dias" dias (do mais antigo para o mais novo)
+function buscarResumoDiario(idEmpresa, idAmbiente, dias) {
+    var instrucaoSql = `
+        SELECT * FROM vw_resumo_diario
+        WHERE idEmpresa = ? AND idAmbiente = ? AND dia >= CURDATE() - INTERVAL ? DAY
+        ORDER BY dia;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa, idAmbiente, dias]);
 }
 
-function buscarGraficoUmidadeSolo() {
+// Tela de Histórico: as 100 leituras mais recentes da câmara, com fase e faixa ideal.
+// dias = 0 traz as mais recentes sem filtro de data
+function buscarHistorico(idEmpresa, idAmbiente, dias) {
+    var instrucaoSql = `
+        SELECT * FROM vw_historico_leituras
+        WHERE idEmpresa = ? AND idAmbiente = ?
+          AND (? = 0 OR dtHora >= NOW() - INTERVAL ? DAY)
+        ORDER BY dtHora DESC, idLeitura DESC LIMIT 100;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa, idAmbiente, dias, dias]);
+}
 
-    var instrucaoSql = `SELECT hora, umidadeSolo AS valor FROM vw_grafico_umidade_solo`;
+// Tela de Alertas: leituras fora da faixa nas últimas 24 h, agrupadas por câmara e variável
+function buscarAlertasResumo(idEmpresa) {
+    var instrucaoSql = `
+        SELECT * FROM vw_alertas_resumo
+        WHERE idEmpresa = ?
+        ORDER BY ultimaFora DESC;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa]);
+}
 
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
+// Tela de Alertas: última leitura de cada sensor (alerta de sensor sem leitura)
+function buscarSensores(idEmpresa) {
+    var instrucaoSql = `
+        SELECT * FROM vw_sensores_status
+        WHERE idEmpresa = ?
+        ORDER BY camara, idSensor;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa]);
+}
+
+// Câmaras da empresa com fase atual, faixas ideais e sensores (tabela da dashboard)
+function buscarCamaras(idEmpresa) {
+    var instrucaoSql = `
+        SELECT * FROM vw_camaras_dashboard
+        WHERE idEmpresa = ?
+        ORDER BY camara;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa]);
+}
+
+// Leituras fora da faixa ideal de todas as câmaras da empresa (as 50 mais recentes)
+function buscarAlertas(idEmpresa) {
+    var instrucaoSql = `
+        SELECT * FROM vw_leituras_fora_faixa
+        WHERE idEmpresa = ?
+        ORDER BY dtHora DESC, idLeitura DESC LIMIT 50;
+    `;
+    return database.executar(instrucaoSql, [idEmpresa]);
 }
 
 module.exports = {
     buscarUltimasMedidas,
     buscarMedidasEmTempoReal,
-    buscarTemperaturaAtual,
-    buscarUmidadeArAtual,
-    buscarUmidadeSoloAtual,
+    buscarUltimaLeitura,
     buscarGraficoTemperatura,
     buscarGraficoUmidadeAr,
-    buscarGraficoUmidadeSolo
+    buscarGraficoUmidadeSolo,
+    buscarResumoDiario,
+    buscarAlertas,
+    buscarCamaras,
+    buscarHistorico,
+    buscarAlertasResumo,
+    buscarSensores
 }

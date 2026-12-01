@@ -41,116 +41,95 @@ function buscarMedidasEmTempoReal(req, res) {
     });
 }
 
-function buscarTemperaturaAtual(req, res) {
+// ===== Rotas da dashboard (usam as views de views-dashboard.sql) =====
 
-    console.log(`Recuperando a temperatura atual`);
-
-    medidaModel.buscarTemperaturaAtual().then(function (resultado) {
+// Listas (gráficos, resumo, alertas): devolve todas as linhas
+// inverter = true põe na ordem da mais antiga para a mais nova (eixo X do gráfico)
+function responderLista(promessa, res, descricao, inverter) {
+    promessa.then(function (resultado) {
         if (resultado.length > 0) {
-            res.status(200).json(resultado[0]);
+            if (inverter) {
+                resultado.reverse();
+            }
+            res.status(200).json(resultado);
         } else {
-            res.status(204).send("Nenhum resultado encontrado!")
+            res.status(204).send("Nenhum resultado encontrado!");
         }
     }).catch(function (erro) {
         console.log(erro);
-        console.log("Houve um erro ao buscar a temperatura atual.", erro.sqlMessage);
+        console.log("Houve um erro ao buscar " + descricao + ".", erro.sqlMessage);
         res.status(500).json(erro.sqlMessage);
     });
 }
 
-function buscarUmidadeArAtual(req, res) {
-
-    console.log(`Recuperando a umidade do ar atual`);
-
-    medidaModel.buscarUmidadeArAtual().then(function (resultado) {
-        if (resultado.length > 0) {
-            res.status(200).json(resultado[0]);
-        } else {
-            res.status(204).send("Nenhum resultado encontrado!")
-        }
-    }).catch(function (erro) {
-        console.log(erro);
-        console.log("Houve um erro ao buscar a umidade do ar atual.", erro.sqlMessage);
-        res.status(500).json(erro.sqlMessage);
-    });
-}
-
-function buscarUmidadeSoloAtual(req, res) {
-
-    console.log(`Recuperando a umidade do substrato atual`);
-
-    medidaModel.buscarUmidadeSoloAtual().then(function (resultado) {
-        if (resultado.length > 0) {
-            res.status(200).json(resultado[0]);
-        } else {
-            res.status(204).send("Nenhum resultado encontrado!")
-        }
-    }).catch(function (erro) {
-        console.log(erro);
-        console.log("Houve um erro ao buscar a umidade do substrato atual.", erro.sqlMessage);
-        res.status(500).json(erro.sqlMessage);
-    });
+function buscarUltimaLeitura(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    responderLista(medidaModel.buscarUltimaLeitura(idEmpresa), res, "a última leitura dos sensores", false);
 }
 
 function buscarGraficoTemperatura(req, res) {
-
-    console.log(`Recuperando o gráfico de temperatura das últimas 24 h`);
-
-    medidaModel.buscarGraficoTemperatura().then(function (resultado) {
-        if (resultado.length > 0) {
-            res.status(200).json(resultado);
-        } else {
-            res.status(204).send("Nenhum resultado encontrado!")
-        }
-    }).catch(function (erro) {
-        console.log(erro);
-        console.log("Houve um erro ao buscar o gráfico de temperatura.", erro.sqlMessage);
-        res.status(500).json(erro.sqlMessage);
-    });
+    var idEmpresa = req.params.idEmpresa;
+    var idAmbiente = req.params.idAmbiente;
+    responderLista(medidaModel.buscarGraficoTemperatura(idEmpresa, idAmbiente), res, "o gráfico de temperatura", true);
 }
 
 function buscarGraficoUmidadeAr(req, res) {
-
-    console.log(`Recuperando o gráfico de umidade do ar das últimas 24 h`);
-
-    medidaModel.buscarGraficoUmidadeAr().then(function (resultado) {
-        if (resultado.length > 0) {
-            res.status(200).json(resultado);
-        } else {
-            res.status(204).send("Nenhum resultado encontrado!")
-        }
-    }).catch(function (erro) {
-        console.log(erro);
-        console.log("Houve um erro ao buscar o gráfico de umidade do ar.", erro.sqlMessage);
-        res.status(500).json(erro.sqlMessage);
-    });
+    var idEmpresa = req.params.idEmpresa;
+    var idAmbiente = req.params.idAmbiente;
+    responderLista(medidaModel.buscarGraficoUmidadeAr(idEmpresa, idAmbiente), res, "o gráfico de umidade do ar", true);
 }
 
 function buscarGraficoUmidadeSolo(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    var idAmbiente = req.params.idAmbiente;
+    responderLista(medidaModel.buscarGraficoUmidadeSolo(idEmpresa, idAmbiente), res, "o gráfico de umidade do substrato", true);
+}
 
-    console.log(`Recuperando o gráfico de umidade do substrato das últimas 24 h`);
+function buscarResumoDiario(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    var idAmbiente = req.params.idAmbiente;
+    var dias = Number(req.params.dias) || 7;
+    responderLista(medidaModel.buscarResumoDiario(idEmpresa, idAmbiente, dias), res, "o resumo diário", false);
+}
 
-    medidaModel.buscarGraficoUmidadeSolo().then(function (resultado) {
-        if (resultado.length > 0) {
-            res.status(200).json(resultado);
-        } else {
-            res.status(204).send("Nenhum resultado encontrado!")
-        }
-    }).catch(function (erro) {
-        console.log(erro);
-        console.log("Houve um erro ao buscar o gráfico de umidade do substrato.", erro.sqlMessage);
-        res.status(500).json(erro.sqlMessage);
-    });
+function buscarHistorico(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    var idAmbiente = req.params.idAmbiente;
+    var dias = Number(req.params.dias) || 0;
+    responderLista(medidaModel.buscarHistorico(idEmpresa, idAmbiente, dias), res, "o histórico de leituras", false);
+}
+
+function buscarAlertasResumo(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    responderLista(medidaModel.buscarAlertasResumo(idEmpresa), res, "o resumo dos alertas", false);
+}
+
+function buscarSensores(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    responderLista(medidaModel.buscarSensores(idEmpresa), res, "o status dos sensores", false);
+}
+
+function buscarAlertas(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    responderLista(medidaModel.buscarAlertas(idEmpresa), res, "os alertas", false);
+}
+
+function buscarCamaras(req, res) {
+    var idEmpresa = req.params.idEmpresa;
+    responderLista(medidaModel.buscarCamaras(idEmpresa), res, "as câmaras da empresa", false);
 }
 
 module.exports = {
     buscarUltimasMedidas,
     buscarMedidasEmTempoReal,
-    buscarTemperaturaAtual,
-    buscarUmidadeArAtual,
-    buscarUmidadeSoloAtual,
+    buscarUltimaLeitura,
     buscarGraficoTemperatura,
     buscarGraficoUmidadeAr,
-    buscarGraficoUmidadeSolo
-
+    buscarGraficoUmidadeSolo,
+    buscarResumoDiario,
+    buscarAlertas,
+    buscarCamaras,
+    buscarHistorico,
+    buscarAlertasResumo,
+    buscarSensores
 }
