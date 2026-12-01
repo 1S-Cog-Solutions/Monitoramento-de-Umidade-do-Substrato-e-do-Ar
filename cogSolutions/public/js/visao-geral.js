@@ -1,114 +1,83 @@
 /*DASHBOARD - VISAO GERAL*/
+// Todos os dados vêm do banco pelas views da dashboard (src/database/views-dashboard.sql),
+// sempre filtrados pela empresa de quem fez login. Atualiza a cada 5 segundos.
 
 
-/*FAIXAS IDEAIS POR FASE*/
+/*CONFIGURACAO*/
 
-let faixas = {
-    'Incubação':    { temp: [20, 22], ar: [90, 95], sub: [65, 70] },
-    'Indução':      { temp: [23, 25], ar: [90, 95], sub: [70, 75] },
-    'Frutificação': { temp: [16, 22], ar: [80, 90], sub: [60, 65] }
-};
+let idEmpresa = sessionStorage.ID_EMPRESA;
 
-
-/*DADOS SIMULADOS*/
-
-let horarios = [];
-for (let i = 0; i < 24; i++) {
-    let hora = (12 + i) % 24;
-    horarios.push((hora < 10 ? '0' : '') + hora + ':00');
+// sessão antiga (de antes do login guardar a empresa): pede login de novo
+if (idEmpresa == null || idEmpresa == 'undefined') {
+    limparSessao();
 }
 
-function gerarSerie(base, variacao, deslocamento) {
-    let serie = [];
-    for (let i = 0; i < 24; i++) {
-        let valor = base + variacao * Math.sin((i + deslocamento) / 3.5);
-        serie.push(Math.round(valor * 10) / 10);
-    }
-    return serie;
-}
-
-let substratoCamara2 = gerarSerie(63.5, 0.8, 4);
-substratoCamara2[18] = 62.4;
-substratoCamara2[19] = 61.5;
-substratoCamara2[20] = 60.4;
-substratoCamara2[21] = 59.8;
-substratoCamara2[22] = 59.7;
-substratoCamara2[23] = 59.9;
-
-let temperaturaCamara2 = gerarSerie(18.5, 1.2, 2);
-temperaturaCamara2[23] = 17.4;
-
-let arCamara2 = gerarSerie(86, 1.5, 6);
-arCamara2[23] = 87.3;
-
-let camaras = [
-    {
-        nome: 'Câmara 01',
-        fase: 'Incubação',
-        temp: gerarSerie(21, 0.5, 0),
-        ar:   gerarSerie(92.5, 1.2, 3),
-        sub:  gerarSerie(67.5, 1, 5)
-    },
-    {
-        nome: 'Câmara 02',
-        fase: 'Frutificação',
-        temp: temperaturaCamara2,
-        ar:   arCamara2,
-        sub:  substratoCamara2
-    },
-    {
-        nome: 'Câmara 03',
-        fase: 'Indução',
-        temp: gerarSerie(24, 0.5, 1),
-        ar:   gerarSerie(92, 1, 7),
-        sub:  gerarSerie(72.5, 1, 2)
-    }
-];
-
+// coluna = nome do campo no banco; min/max = colunas da faixa na vw_camaras_dashboard
 let variaveis = [
-    { chave: 'temp', nome: 'Temperatura',          unidade: '°C', delta: '°C',   canvas: 'chartTemp', resumo: 'resumoTemp', icone: 'temperature.png' },
-    { chave: 'ar',   nome: 'Umidade do ar',        unidade: '%',  delta: '%', canvas: 'chartAr',   resumo: 'resumoAr',   icone: 'umidade-ar.png' },
-    { chave: 'sub',  nome: 'Umidade do substrato', unidade: '%',  delta: '%', canvas: 'chartSub',  resumo: 'resumoSub',  icone: 'umidade-solo.png' }
+    { chave: 'temp', coluna: 'temperatura', nome: 'Temperatura',          unidade: '°C', delta: '°C', canvas: 'chartTemp', resumo: 'resumoTemp', icone: 'temperature.png',  rotaGrafico: 'grafico-temperatura',  min: 'temperaturaMin', max: 'temperaturaMax' },
+    { chave: 'ar',   coluna: 'umidadeAr',   nome: 'Umidade do ar',        unidade: '%',  delta: '%',  canvas: 'chartAr',   resumo: 'resumoAr',   icone: 'umidade-ar.png',   rotaGrafico: 'grafico-umidade-ar',   min: 'umidadeArMin',   max: 'umidadeArMax' },
+    { chave: 'sub',  coluna: 'umidadeSolo', nome: 'Umidade do substrato', unidade: '%',  delta: '%',  canvas: 'chartSub',  resumo: 'resumoSub',  icone: 'umidade-solo.png', rotaGrafico: 'grafico-umidade-solo', min: 'umidadeSoloMin', max: 'umidadeSoloMax' }
 ];
 
 let corVerde = '#2e8b5c';
 let corVermelha = '#d83939';
 
-let camaraSelecionada = 1;
+let camaras = [];          // câmaras da empresa (vw_camaras_dashboard + séries dos gráficos)
+let alertasRecentes = [];  // leituras fora da faixa (vw_leituras_fora_faixa)
+let camaraSelecionada = 0;
 let graficos = {};
+let carregou = false;      // false até a primeira resposta do servidor
+let carregando = false;    // evita duas atualizações ao mesmo tempo
 
 
-/*FUNCOES DE CALCULO*/
+/*FUNCOES DE APOIO*/
 
-function formatar(numero) {
-    return numero.toFixed(1).replace('.', ',');
+function numero(valor) {
+    if (valor == null) {
+        return null;
+    }
+    return Number(valor);
 }
 
-function rotulosDe(camara, chave) {
-    if (camara.rotulos && camara.rotulos[chave]) {
-        return camara.rotulos[chave];
+function formatar(valor) {
+    return valor.toFixed(1).replace('.', ',');
+}
+
+// textos que vêm do banco entram no HTML sem virar tag
+function escapar(texto) {
+    return String(texto)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// no banco a fase de indução se chama 'Casing'
+function nomeFase(fase) {
+    if (fase == null) { return 'Sem lote ativo'; }
+    if (fase == 'Casing') { return 'Indução'; }
+    return fase;
+}
+
+function variavelPorColuna(coluna) {
+    for (let i = 0; i < variaveis.length; i++) {
+        if (variaveis[i].coluna == coluna) {
+            return variaveis[i];
+        }
     }
-    return horarios;
+    return null;
 }
 
 function faixaDe(camara, chave) {
-    return faixas[camara.fase][chave];
+    return camara.faixas[chave];
 }
 
+// sem faixa cadastrada (ou sem valor) nunca conta como fora
 function estaFora(valor, faixa) {
-    return valor < faixa[0] || valor > faixa[1];
-}
-
-function horasForaDaFaixa(serie, faixa) {
-    let horas = 0;
-    for (let i = serie.length - 1; i >= 0; i--) {
-        if (estaFora(serie[i], faixa)) {
-            horas++;
-        } else {
-            break;
-        }
+    if (faixa == null || valor == null) {
+        return false;
     }
-    return horas;
+    return valor < faixa[0] || valor > faixa[1];
 }
 
 function desvio(valor, faixa) {
@@ -121,32 +90,72 @@ function desvio(valor, faixa) {
     return 0;
 }
 
+// leitura atual: a da vw_ultima_leitura; se não houver, o último ponto do gráfico
+function valorAtual(camara, chave) {
+    if (camara.atual[chave] != null) {
+        return camara.atual[chave];
+    }
+    let serie = camara[chave];
+    if (serie.length > 0) {
+        return serie[serie.length - 1];
+    }
+    return null;
+}
+
+function temLeitura(camara) {
+    for (let i = 0; i < variaveis.length; i++) {
+        if (valorAtual(camara, variaveis[i].chave) != null) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// quantas das leituras mais recentes estão fora da faixa, em sequência
+function leiturasForaSeguidas(serie, faixa) {
+    let quantidade = 0;
+    for (let i = serie.length - 1; i >= 0; i--) {
+        if (estaFora(serie[i], faixa)) {
+            quantidade++;
+        } else {
+            break;
+        }
+    }
+    return quantidade;
+}
+
+function textoLeituras(quantidade) {
+    return quantidade == 1 ? '1 leitura' : quantidade + ' leituras';
+}
+
 function piorVariavel(camara) {
     let pior = null;
-    let maiorTempo = 0;
+    let maior = 0;
 
     for (let i = 0; i < variaveis.length; i++) {
         let v = variaveis[i];
-        let serie = camara[v.chave];
-        let horas = horasForaDaFaixa(serie, faixaDe(camara, v.chave));
+        let quantidade = leiturasForaSeguidas(camara[v.chave], faixaDe(camara, v.chave));
 
-        if (horas > maiorTempo) {
-            maiorTempo = horas;
+        if (quantidade > maior) {
+            maior = quantidade;
             pior = v;
         }
     }
 
-    return { variavel: pior, horas: maiorTempo };
+    return { variavel: pior, leituras: maior };
 }
 
 function statusDaCamara(camara) {
+    if (!temLeitura(camara)) {
+        return 'sem-dados';
+    }
+
     let status = 'ideal';
 
     for (let i = 0; i < variaveis.length; i++) {
         let chave = variaveis[i].chave;
-        let serie = camara[chave];
         let faixa = faixaDe(camara, chave);
-        let atual = serie[serie.length - 1];
+        let atual = valorAtual(camara, chave);
 
         if (estaFora(atual, faixa)) {
             let largura = faixa[1] - faixa[0];
@@ -164,22 +173,20 @@ function statusDaCamara(camara) {
 function textoStatus(status) {
     if (status == 'ideal') { return 'Ideal'; }
     if (status == 'atencao') { return 'Atenção'; }
-    return 'Crítico';
+    if (status == 'critico') { return 'Crítico'; }
+    return 'Sem leituras';
 }
 
-function textoHoras(horas) {
-    if (horas == 0) { return '—'; }
-    return horas + ' h';
+// ex.: "há 3 min", a partir da data que vem do banco
+function tempoDesde(data) {
+    let minutos = Math.floor((Date.now() - new Date(data).getTime()) / 60000);
+    if (minutos < 1) { return 'agora'; }
+    if (minutos < 60) { return 'há ' + minutos + ' min'; }
+    let horas = Math.floor(minutos / 60);
+    if (horas < 24) { return 'há ' + horas + ' h'; }
+    let dias = Math.floor(horas / 24);
+    return dias == 1 ? 'há 1 dia' : 'há ' + dias + ' dias';
 }
-
-
-/*ALERTAS DE HOJE*/
-
-let alertasHoje = [
-    { hora: '11:30', nivel: 'critico', titulo: 'Câmara 02 · substrato em 59,9%',   detalhe: 'abaixo', aberto: true },
-    { hora: '09:40', nivel: 'ok',      titulo: 'Câmara 03 · temperatura normalizada', detalhe: 'Voltou para a faixa ideal da indução.', aberto: false },
-    { hora: '09:21', nivel: 'aviso',   titulo: 'Câmara 01 · sensor reconectado',   detalhe: 'Ficou sem enviar leituras por alguns minutos.', aberto: false }
-];
 
 
 /*INDICADORES DO TOPO*/
@@ -187,56 +194,67 @@ let alertasHoje = [
 function desenharIndicadores() {
     let emAlerta = 0;
     let nomeAlerta = '';
-    let maiorTempo = 0;
-    let textoMaiorTempo = 'Nenhuma leitura fora da faixa';
+    let maiorSequencia = 0;
+    let textoMaior = 'Nenhuma leitura fora da faixa';
+    let sensoresAtivos = 0;
+    let sensoresTotal = 0;
+    let ultimaLeitura = null;
 
     for (let i = 0; i < camaras.length; i++) {
         let camara = camaras[i];
+        let status = statusDaCamara(camara);
 
-        if (statusDaCamara(camara) != 'ideal') {
+        if (status == 'atencao' || status == 'critico') {
             emAlerta++;
             nomeAlerta = camara.nome;
         }
 
         let p = piorVariavel(camara);
-        if (p.horas > maiorTempo) {
-            maiorTempo = p.horas;
-            textoMaiorTempo = camara.nome + ' · ' + p.variavel.nome.toLowerCase();
+        if (p.leituras > maiorSequencia) {
+            maiorSequencia = p.leituras;
+            textoMaior = camara.nome + ' · ' + p.variavel.nome.toLowerCase();
         }
-    }
 
-    let abertos = 0;
-    for (let i = 0; i < alertasHoje.length; i++) {
-        if (alertasHoje[i].aberto) {
-            abertos++;
+        sensoresAtivos += camara.sensoresAtivos;
+        sensoresTotal += camara.sensoresTotal;
+
+        if (camara.ultimaLeitura != null && (ultimaLeitura == null || new Date(camara.ultimaLeitura) > new Date(ultimaLeitura))) {
+            ultimaLeitura = camara.ultimaLeitura;
         }
     }
-    let resolvidos = alertasHoje.length - abertos;
 
     let classeAlerta = emAlerta > 0 ? 'kpi-card destaque' : 'kpi-card';
     let subAlerta = emAlerta > 0 ? nomeAlerta + ' precisa de atenção' : 'Todas as câmaras na faixa ideal';
+
+    let subAlertas = 'Nenhuma leitura fora da faixa';
+    if (alertasRecentes.length > 0) {
+        subAlertas = 'último: ' + alertasRecentes[0].camara + ' às ' + alertasRecentes[0].dataHora;
+    }
+
+    let subSensores = ultimaLeitura != null ? 'última leitura recebida ' + tempoDesde(ultimaLeitura) : 'nenhuma leitura recebida';
 
     let html = '';
 
     html += '<div class="' + classeAlerta + '">';
     html += '<span class="kpi-label">Câmaras em alerta</span>';
     html += '<strong>' + emAlerta + '<small> de ' + camaras.length + '</small></strong>';
-    html += '<p>' + subAlerta + '</p></div>';
+    html += '<p>' + escapar(subAlerta) + '</p></div>';
 
     html += '<div class="kpi-card">';
-    html += '<span class="kpi-label">Maior tempo fora da faixa</span>';
-    html += '<strong>' + (maiorTempo > 0 ? maiorTempo + '<small> h</small>' : '—') + '</strong>';
-    html += '<p>' + textoMaiorTempo + '</p></div>';
+    html += '<span class="kpi-label">Leituras seguidas fora da faixa</span>';
+    html += '<strong>' + (maiorSequencia > 0 ? maiorSequencia : '—') + '</strong>';
+    html += '<p>' + escapar(textoMaior) + '</p></div>';
 
     html += '<div class="kpi-card">';
-    html += '<span class="kpi-label">Alertas hoje</span>';
-    html += '<strong>' + alertasHoje.length + '</strong>';
-    html += '<p>' + abertos + ' aberto · ' + resolvidos + ' resolvidos</p></div>';
+    html += '<span class="kpi-label">Alertas recentes</span>';
+    // a rota traz no máximo 50 alertas (os mais recentes)
+    html += '<strong>' + (alertasRecentes.length >= 50 ? '50+' : alertasRecentes.length) + '</strong>';
+    html += '<p>' + escapar(subAlertas) + '</p></div>';
 
     html += '<div class="kpi-card">';
     html += '<span class="kpi-label">Sensores ativos</span>';
-    html += '<strong>6<small> de 6</small></strong>';
-    html += '<p>última leitura recebida há 2 min</p></div>';
+    html += '<strong>' + sensoresAtivos + '<small> de ' + sensoresTotal + '</small></strong>';
+    html += '<p>' + subSensores + '</p></div>';
 
     document.getElementById('kpis').innerHTML = html;
 }
@@ -247,6 +265,12 @@ function desenharIndicadores() {
 function desenharTabela() {
     let html = '';
 
+    if (camaras.length == 0) {
+        let aviso = carregou ? 'Nenhuma câmara cadastrada para esta empresa.' : 'Carregando câmaras...';
+        document.getElementById('tabelaCamaras').innerHTML = '<tr><td colspan="4">' + aviso + '</td></tr>';
+        return;
+    }
+
     for (let i = 0; i < camaras.length; i++) {
         let camara = camaras[i];
         let status = statusDaCamara(camara);
@@ -254,14 +278,14 @@ function desenharTabela() {
 
         let detalhe = '—';
         if (pior.variavel != null) {
-            detalhe = pior.horas + ' h <span class="detalhe">' + pior.variavel.nome.toLowerCase() + '</span>';
+            detalhe = textoLeituras(pior.leituras) + ' <span class="detalhe">' + pior.variavel.nome.toLowerCase() + '</span>';
         }
 
         let classe = i == camaraSelecionada ? 'selecionada' : '';
 
         html += '<tr class="' + classe + '" onclick="selecionarCamara(' + i + ')">';
-        html += '<td>' + camara.nome + '</td>';
-        html += '<td>' + camara.fase + '</td>';
+        html += '<td>' + escapar(camara.nome) + '</td>';
+        html += '<td>' + escapar(camara.fase) + '</td>';
         html += '<td><span class="pill ' + status + '">' + textoStatus(status) + '</span></td>';
         html += '<td>' + detalhe + '</td>';
         html += '</tr>';
@@ -275,19 +299,53 @@ function desenharTabela() {
 
 function desenharLeituras() {
     let camara = camaras[camaraSelecionada];
-    let html = '';
 
-    document.getElementById('tituloCamara').innerHTML = camara.nome;
-    document.getElementById('faseCamara').innerHTML = 'Fase atual: ' + camara.fase.toLowerCase();
+    if (camara == null) {
+        document.getElementById('tituloCamara').innerHTML = carregou ? 'Nenhuma câmara' : 'Carregando...';
+        document.getElementById('faseCamara').innerHTML = '';
+        document.getElementById('leituras').innerHTML = '';
+        return;
+    }
+
+    document.getElementById('tituloCamara').innerHTML = escapar(camara.nome);
+    document.getElementById('faseCamara').innerHTML = 'Fase atual: ' + escapar(camara.fase.toLowerCase());
+
+    let html = '';
 
     for (let i = 0; i < variaveis.length; i++) {
         let v = variaveis[i];
         let serie = camara[v.chave];
         let faixa = faixaDe(camara, v.chave);
-        let atual = serie[serie.length - 1];
-        let antes = serie[Math.max(0, serie.length - 4)];
-        let variacao = atual - antes;
+        let atual = valorAtual(camara, v.chave);
         let fora = estaFora(atual, faixa);
+
+        html += '<div class="leitura-card' + (fora ? ' alerta' : '') + '">';
+        html += '<div class="leitura-topo"><span class="kpi-label">' + v.nome + '</span>';
+        html += '<img src="../assets/icon/' + v.icone + '" alt="" class="card-icon"></div>';
+
+        if (atual == null) {
+            html += '<strong>—</strong>';
+            html += '<span class="faixa">Sem leituras desta variável</span>';
+            html += '</div>';
+            continue;
+        }
+
+        let tendencia = '';
+        if (serie.length >= 2) {
+            let antes = serie[Math.max(0, serie.length - 4)];
+            let variacao = atual - antes;
+            let seta = variacao >= 0 ? '▲' : '▼';
+            tendencia = seta + ' ' + formatar(Math.abs(variacao)) + ' ' + v.delta + ' em 3 leituras';
+        }
+
+        html += '<strong>' + formatar(atual) + v.unidade + '</strong>';
+
+        if (faixa == null) {
+            html += '<div class="escala-rotulos"><span>sem faixa ideal para a fase</span><span>' + tendencia + '</span></div>';
+            html += '<span class="faixa">Sem faixa cadastrada</span>';
+            html += '</div>';
+            continue;
+        }
 
         let largura = faixa[1] - faixa[0];
         let escalaMin = faixa[0] - largura;
@@ -305,13 +363,6 @@ function desenharLeituras() {
             frase = formatar(atual - faixa[1]) + ' ' + v.delta + ' acima do máximo';
         }
 
-        let seta = variacao >= 0 ? '▲' : '▼';
-        let tendencia = seta + ' ' + formatar(Math.abs(variacao)) + ' ' + v.delta + ' em 3 h';
-
-        html += '<div class="leitura-card' + (fora ? ' alerta' : '') + '">';
-        html += '<div class="leitura-topo"><span class="kpi-label">' + v.nome + '</span>';
-        html += '<img src="../assets/icon/' + v.icone + '" alt="" class="card-icon"></div>';
-        html += '<strong>' + formatar(atual) + v.unidade + '</strong>';
         html += '<div class="escala"><div class="zona-ideal" style="left:' + inicioFaixa + '%; width:' + larguraFaixa + '%"></div>';
         html += '<div class="marcador' + (fora ? ' fora' : '') + '" style="left:' + posicao + '%"></div></div>';
         html += '<div class="escala-rotulos"><span>ideal: ' + faixa[0] + '–' + faixa[1] + v.unidade + '</span><span>' + tendencia + '</span></div>';
@@ -328,44 +379,44 @@ function desenharLeituras() {
 function coresDosPontos(dados, faixa) {
     let cores = [];
     for (let i = 0; i < dados.length; i++) {
-        cores.push(estaFora(dados[i], faixa) ? corVermelha : corVerde);
+        if (faixa == null) {
+            cores.push('#9a9a9a');
+        } else {
+            cores.push(estaFora(dados[i], faixa) ? corVermelha : corVerde);
+        }
     }
     return cores;
 }
 
+// cria o gráfico vazio; os dados entram no atualizarGrafico
 function criarGrafico(variavel) {
-    let camara = camaras[camaraSelecionada];
-    let faixa = faixaDe(camara, variavel.chave);
-    let dados = camara[variavel.chave];
-    let largura = faixa[1] - faixa[0];
-
     graficos[variavel.chave] = new Chart(
         document.getElementById(variavel.canvas),
         {
             type: 'line',
             data: {
-                labels: rotulosDe(camara, variavel.chave),
+                labels: [],
                 datasets: [
                     {
-                        data: Array(dados.length).fill(faixa[0]),
+                        data: [],
                         borderWidth: 0,
                         pointRadius: 0
                     },
                     {
-                        data: Array(dados.length).fill(faixa[1]),
+                        data: [],
                         borderWidth: 0,
                         pointRadius: 0,
                         fill: '-1',
                         backgroundColor: 'rgba(46, 139, 92, 0.14)'
                     },
                     {
-                        data: dados,
+                        data: [],
                         borderColor: '#9a9a9a',
                         borderWidth: 1.5,
                         tension: 0.3,
                         pointRadius: 3,
-                        pointBackgroundColor: coresDosPontos(dados, faixa),
-                        pointBorderColor: coresDosPontos(dados, faixa)
+                        pointBackgroundColor: [],
+                        pointBorderColor: []
                     }
                 ]
             },
@@ -380,8 +431,6 @@ function criarGrafico(variavel) {
                         ticks: { autoSkip: true, maxTicksLimit: 4, maxRotation: 0, color: '#6b6b6b', font: { size: 11 } }
                     },
                     y: {
-                        suggestedMin: faixa[0] - largura * 0.6,
-                        suggestedMax: faixa[1] + largura * 0.6,
                         grid: { color: '#ececec' },
                         ticks: { color: '#6b6b6b' }
                     }
@@ -393,19 +442,34 @@ function criarGrafico(variavel) {
 
 function atualizarGrafico(variavel) {
     let camara = camaras[camaraSelecionada];
-    let faixa = faixaDe(camara, variavel.chave);
-    let dados = camara[variavel.chave];
-    let largura = faixa[1] - faixa[0];
     let grafico = graficos[variavel.chave];
 
-    grafico.data.labels = rotulosDe(camara, variavel.chave);
-    grafico.data.datasets[0].data = Array(dados.length).fill(faixa[0]);
-    grafico.data.datasets[1].data = Array(dados.length).fill(faixa[1]);
+    let dados = [];
+    let rotulos = [];
+    let faixa = null;
+
+    if (camara != null) {
+        dados = camara[variavel.chave];
+        rotulos = camara.rotulos[variavel.chave];
+        faixa = faixaDe(camara, variavel.chave);
+    }
+
+    grafico.data.labels = rotulos;
+    grafico.data.datasets[0].data = faixa != null ? Array(dados.length).fill(faixa[0]) : [];
+    grafico.data.datasets[1].data = faixa != null ? Array(dados.length).fill(faixa[1]) : [];
     grafico.data.datasets[2].data = dados;
     grafico.data.datasets[2].pointBackgroundColor = coresDosPontos(dados, faixa);
     grafico.data.datasets[2].pointBorderColor = coresDosPontos(dados, faixa);
-    grafico.options.scales.y.suggestedMin = faixa[0] - largura * 0.6;
-    grafico.options.scales.y.suggestedMax = faixa[1] + largura * 0.6;
+
+    if (faixa != null) {
+        let largura = faixa[1] - faixa[0];
+        grafico.options.scales.y.suggestedMin = faixa[0] - largura * 0.6;
+        grafico.options.scales.y.suggestedMax = faixa[1] + largura * 0.6;
+    } else {
+        grafico.options.scales.y.suggestedMin = undefined;
+        grafico.options.scales.y.suggestedMax = undefined;
+    }
+
     grafico.update();
 }
 
@@ -414,22 +478,41 @@ function desenharResumos() {
 
     for (let i = 0; i < variaveis.length; i++) {
         let v = variaveis[i];
+        let elemento = document.getElementById(v.resumo);
+
+        if (camara == null) {
+            elemento.innerHTML = '';
+            elemento.className = 'resumo-grafico';
+            continue;
+        }
+
         let serie = camara[v.chave];
         let faixa = faixaDe(camara, v.chave);
-        let foraTotal = 0;
 
+        if (serie.length == 0) {
+            elemento.innerHTML = 'Sem leituras';
+            elemento.className = 'resumo-grafico';
+            continue;
+        }
+
+        if (faixa == null) {
+            elemento.innerHTML = 'Sem faixa cadastrada para a fase';
+            elemento.className = 'resumo-grafico';
+            continue;
+        }
+
+        let foraTotal = 0;
         for (let k = 0; k < serie.length; k++) {
             if (estaFora(serie[k], faixa)) {
                 foraTotal++;
             }
         }
 
-        let elemento = document.getElementById(v.resumo);
         if (foraTotal == 0) {
             elemento.innerHTML = 'Sempre dentro da faixa';
             elemento.className = 'resumo-grafico ok';
         } else {
-            elemento.innerHTML = foraTotal + ' h fora da faixa nas últimas 24 h';
+            elemento.innerHTML = foraTotal + ' de ' + serie.length + ' leituras fora da faixa';
             elemento.className = 'resumo-grafico fora';
         }
     }
@@ -439,110 +522,207 @@ function desenharResumos() {
 /*ALERTAS RECENTES*/
 
 function desenharAlertas() {
-    let camara = camaras[1];
-    let serie = camara.sub;
-    let faixa = faixaDe(camara, 'sub');
-    let horas = horasForaDaFaixa(serie, faixa);
-
     let html = '';
 
-    for (let i = 0; i < alertasHoje.length; i++) {
-        let a = alertasHoje[i];
-        let detalhe = a.detalhe;
+    if (alertasRecentes.length == 0) {
+        html += '<li class="ok"><time>—</time><div>';
+        html += '<b>Nenhuma leitura fora da faixa</b><span>Todas as câmaras estão dentro da faixa ideal.</span></div></li>';
+        document.getElementById('listaAlertas').innerHTML = html;
+        return;
+    }
 
-        if (a.detalhe == 'abaixo') {
-            detalhe = 'Abaixo do mínimo (' + faixa[0] + '%) há ' + horas + ' h. Verificar a irrigação.';
-        }
+    let quantidade = Math.min(5, alertasRecentes.length);
 
-        html += '<li class="' + a.nivel + '"><time>' + a.hora + '</time><div>';
-        html += '<b>' + a.titulo + '</b><span>' + detalhe + '</span></div></li>';
+    for (let i = 0; i < quantidade; i++) {
+        let a = alertasRecentes[i];
+        let v = variavelPorColuna(a.variavel);
+        let valor = numero(a.valorLido);
+        let minimo = numero(a.valorMin);
+        let maximo = numero(a.valorMax);
+
+        // crítico quando passa da metade da largura da faixa (mesma regra do status da câmara)
+        let distancia = a.situacao == 'abaixo' ? minimo - valor : valor - maximo;
+        let nivel = distancia > (maximo - minimo) / 2 ? 'critico' : 'aviso';
+
+        let titulo = escapar(a.camara) + ' · ' + v.nome.toLowerCase() + ' em ' + formatar(valor) + v.unidade;
+        let detalhe = a.situacao == 'abaixo'
+            ? 'Abaixo do mínimo (' + formatar(minimo) + v.unidade + ')'
+            : 'Acima do máximo (' + formatar(maximo) + v.unidade + ')';
+        detalhe += ' na fase ' + escapar(nomeFase(a.fase).toLowerCase()) + '.';
+
+        html += '<li class="' + nivel + '"><time>' + a.dataHora + '</time><div>';
+        html += '<b>' + titulo + '</b><span>' + detalhe + '</span></div></li>';
     }
 
     document.getElementById('listaAlertas').innerHTML = html;
 }
 
 
-/*LEITURAS DO BANCO (views do sensor 1 - Câmara 01)*/
+/*DESENHAR A TELA TODA*/
 
-function redesenharVariavel(indiceVariavel) {
+function desenharTudo() {
     desenharIndicadores();
     desenharTabela();
     desenharLeituras();
     desenharResumos();
-    atualizarGrafico(variaveis[indiceVariavel]);
+    desenharAlertas();
+
+    for (let i = 0; i < variaveis.length; i++) {
+        atualizarGrafico(variaveis[i]);
+    }
 }
 
-function buscarLeituraAtual(rota, campo, indiceVariavel) {
-    fetch('/medidas/' + rota)
+
+/*BUSCAR OS DADOS NO BANCO*/
+
+// 200 = lista; 204 = lista vazia; erro = null (a tela mantém o que já tinha)
+function buscarJson(url) {
+    return fetch(url)
         .then(function (resposta) {
+            if (resposta.status == 204) {
+                return [];
+            }
             if (resposta.status != 200) {
                 return null;
             }
             return resposta.json();
         })
-        .then(function (dado) {
-            if (dado == null || dado[campo] == null) {
-                return;
-            }
-
-            let camara = camaras[0];
-            let serie = camara[variaveis[indiceVariavel].chave];
-            serie[serie.length - 1] = Number(dado[campo]);
-
-            redesenharVariavel(indiceVariavel);
-        })
         .catch(function (erro) {
-            console.log('Erro ao buscar /medidas/' + rota + ':', erro);
+            console.log('Erro ao buscar ' + url + ':', erro);
+            return null;
         });
 }
 
-function buscarGrafico(rota, indiceVariavel) {
-    return fetch('/medidas/' + rota)
-        .then(function (resposta) {
-            if (resposta.status != 200) {
-                return null;
-            }
-            return resposta.json();
-        })
-        .then(function (linhas) {
+function faixaDaLinha(minimo, maximo) {
+    if (minimo == null || maximo == null) {
+        return null;
+    }
+    return [Number(minimo), Number(maximo)];
+}
+
+// uma linha da vw_camaras_dashboard vira o objeto que a tela usa
+function montarCamara(linha) {
+    return {
+        idAmbiente: linha.idAmbiente,
+        nome: linha.camara,
+        fase: nomeFase(linha.fase),
+        faixas: {
+            temp: faixaDaLinha(linha.temperaturaMin, linha.temperaturaMax),
+            ar:   faixaDaLinha(linha.umidadeArMin, linha.umidadeArMax),
+            sub:  faixaDaLinha(linha.umidadeSoloMin, linha.umidadeSoloMax)
+        },
+        sensoresAtivos: Number(linha.sensoresAtivos),
+        sensoresTotal: Number(linha.sensoresTotal),
+        ultimaLeitura: linha.ultimaLeitura,
+        temp: [], ar: [], sub: [],
+        rotulos: { temp: [], ar: [], sub: [] },
+        atual: { temp: null, ar: null, sub: null }
+    };
+}
+
+// gráficos da câmara: as 24 leituras mais recentes de cada variável
+function carregarSeries(camara) {
+    let promessas = [];
+
+    for (let i = 0; i < variaveis.length; i++) {
+        let v = variaveis[i];
+        let url = '/medidas/' + v.rotaGrafico + '/' + idEmpresa + '/' + camara.idAmbiente;
+
+        promessas.push(buscarJson(url).then(function (linhas) {
             if (linhas == null) {
                 return;
             }
-
-            let camara = camaras[0];
-            let chave = variaveis[indiceVariavel].chave;
-            let valores = [];
-            let horas = [];
-
-            for (let i = 0; i < linhas.length; i++) {
-                valores.push(Number(linhas[i].valor));
-                horas.push(linhas[i].hora);
+            for (let k = 0; k < linhas.length; k++) {
+                camara[v.chave].push(numero(linhas[k].valor));
+                camara.rotulos[v.chave].push(linhas[k].hora);
             }
+        }));
+    }
 
-            if (!camara.rotulos) {
-                camara.rotulos = {};
-            }
-            camara[chave] = valores;
-            camara.rotulos[chave] = horas;
-
-            redesenharVariavel(indiceVariavel);
-        })
-        .catch(function (erro) {
-            console.log('Erro ao buscar /medidas/' + rota + ':', erro);
-        });
+    return Promise.all(promessas);
 }
 
-// Primeiro carrega as 24 h do gráfico; depois a leitura atual substitui o último ponto
-function buscarLeiturasAtuais() {
-    buscarGrafico('grafico-temperatura', 0).then(function () {
-        buscarLeituraAtual('temperatura-atual', 'temperatura', 0);
-    });
-    buscarGrafico('grafico-umidade-ar', 1).then(function () {
-        buscarLeituraAtual('umidade-ar-atual', 'umidade', 1);
-    });
-    buscarGrafico('grafico-umidade-solo', 2).then(function () {
-        buscarLeituraAtual('umidade-solo-atual', 'umidade', 2);
-    });
+// vw_ultima_leitura vem da leitura mais antiga para a mais nova:
+// a última que tiver a variável preenchida fica como leitura atual da câmara
+function aplicarUltimasLeituras(lista, linhas) {
+    if (linhas == null) {
+        return;
+    }
+    for (let i = 0; i < linhas.length; i++) {
+        let linha = linhas[i];
+
+        for (let c = 0; c < lista.length; c++) {
+            if (lista[c].idAmbiente != linha.idAmbiente) {
+                continue;
+            }
+            for (let k = 0; k < variaveis.length; k++) {
+                let v = variaveis[k];
+                if (linha[v.coluna] != null) {
+                    lista[c].atual[v.chave] = numero(linha[v.coluna]);
+                }
+            }
+        }
+    }
+}
+
+function carregarDados() {
+    if (carregando) {
+        return;
+    }
+    carregando = true;
+
+    let selecionada = camaras[camaraSelecionada];
+    let idSelecionado = selecionada != null ? selecionada.idAmbiente : null;
+    let novas = [];
+
+    buscarJson('/medidas/camaras/' + idEmpresa)
+        .then(function (linhas) {
+            if (linhas == null) {
+                return false; // servidor fora do ar: mantém a tela como está
+            }
+
+            for (let i = 0; i < linhas.length; i++) {
+                novas.push(montarCamara(linhas[i]));
+            }
+
+            let promessas = [];
+            for (let i = 0; i < novas.length; i++) {
+                promessas.push(carregarSeries(novas[i]));
+            }
+            promessas.push(buscarJson('/medidas/ultima-leitura/' + idEmpresa).then(function (resultado) {
+                aplicarUltimasLeituras(novas, resultado);
+            }));
+            promessas.push(buscarJson('/medidas/alertas/' + idEmpresa).then(function (resultado) {
+                if (resultado != null) {
+                    alertasRecentes = resultado;
+                }
+            }));
+
+            return Promise.all(promessas).then(function () {
+                return true;
+            });
+        })
+        .then(function (atualizou) {
+            if (atualizou) {
+                camaras = novas;
+                carregou = true;
+
+                // continua na mesma câmara depois de atualizar
+                camaraSelecionada = 0;
+                for (let i = 0; i < camaras.length; i++) {
+                    if (camaras[i].idAmbiente == idSelecionado) {
+                        camaraSelecionada = i;
+                    }
+                }
+
+                desenharTudo();
+            }
+            carregando = false;
+        })
+        .catch(function (erro) {
+            console.log('Erro ao atualizar a dashboard:', erro);
+            carregando = false;
+        });
 }
 
 
@@ -563,15 +743,10 @@ function selecionarCamara(indice) {
 
 /*INICIAR A TELA*/
 
-desenharIndicadores();
-desenharTabela();
-desenharLeituras();
-desenharResumos();
-desenharAlertas();
-
 for (let i = 0; i < variaveis.length; i++) {
     criarGrafico(variaveis[i]);
 }
 
-buscarLeiturasAtuais();
-setInterval(buscarLeiturasAtuais, 5000);
+desenharTudo();
+carregarDados();
+setInterval(carregarDados, 5000);
