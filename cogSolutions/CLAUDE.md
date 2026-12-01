@@ -17,8 +17,18 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Empresa (matriz/filial via FkMatriz, chaveAcesso) 1:N Usuario; Usuario 1:1 login (email e senha); Empresa 1:N Endereco
 - Empresa 1:N ambienteCultivo (câmara) 1:N sensor 1:N leitura (umidadeAr, umidadeSolo, Temperatura, dtHora)
 - Parametro: faixa mín/máx por empresa, fase e variável; lote: ciclo da câmara com fase_atual
-- Script oficial: `src/database/MonitoramentoCogumelo.sql` (recria tudo com DROP + dados de teste). O dashboard lê as views `vw_leitura_*` e `vw_grafico_*`.
-- As views filtram `fkSensor = 1` fixo: só a Câmara 01 (empresa 1, Cogumaster) tem dado real no site.
+- Scripts, nesta ordem: `src/database/MonitoramentoCogumelo.sql` (recria tudo com DROP + dados de teste + índice `idxLeituraSensorData (fkSensor, dtHora)`) e depois `src/database/views-dashboard.sql` (como root; o usuário `site_app` não cria views).
+- Os dados de teste (sensores, leituras, lotes) são usados nos JOINs da apresentação de banco: não altere sem combinar com o grupo.
+
+## Views da dashboard (views-dashboard.sql)
+- Todas têm `idEmpresa` e `idAmbiente`; as rotas filtram com `WHERE idEmpresa = ? AND idAmbiente = ?`. Nenhuma filtra por sensor fixo.
+- `vw_ultima_leitura`: última leitura de cada sensor (com GROUP BY, sem subconsulta por linha: a tabela cresce uma linha a cada 2 s).
+- `vw_historico_leituras`: todas as leituras com hora/data formatadas, fase do lote da época e faixas da `Parametro`.
+- `vw_resumo_diario`: média, mínimo e máximo por câmara e dia.
+- `vw_leituras_fora_faixa`: uma linha por leitura/variável fora da faixa (filtra pela coluna preenchida, não pelo tipo do sensor).
+- `vw_camaras_dashboard`: câmaras com fase do lote em andamento, faixas, sensores ativos/total e última leitura.
+- `vw_alertas_resumo`: leituras fora da faixa nas últimas 24 h agrupadas por câmara e variável (depende da `vw_leituras_fora_faixa`).
+- `vw_sensores_status`: última leitura de cada sensor e minutos sem leitura.
 
 ## Como trabalhar
 - Você pode implementar direto no código, mas SEMPRE diga antes o que pretende fazer e espere o OK.
@@ -39,21 +49,25 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 
 ## Rotas que funcionam
 - `/usuarios/cadastrar`, `/usuarios/autenticar`
-- `/medidas/temperatura-atual`, `umidade-ar-atual`, `umidade-solo-atual` (views `vw_leitura_*`)
-- `/medidas/grafico-temperatura`, `grafico-umidade-ar`, `grafico-umidade-solo` (views `vw_grafico_*`, últimas 24 leituras, retornam `hora` e `valor`)
+- `/medidas/camaras/:idEmpresa`, `ultima-leitura/:idEmpresa`, `alertas/:idEmpresa` (50 mais recentes), `alertas-resumo/:idEmpresa`, `sensores/:idEmpresa`
+- `/medidas/grafico-temperatura|grafico-umidade-ar|grafico-umidade-solo/:idEmpresa/:idAmbiente` (últimas 24 leituras, da mais antiga para a mais nova, com `hora` e `valor`)
+- `/medidas/historico/:idEmpresa/:idAmbiente/:dias` (100 leituras mais recentes; `dias = 0` sem filtro de data) e `resumo-diario/:idEmpresa/:idAmbiente/:dias`
+- Respostas: 200 com lista, 204 sem dados, 500 com a mensagem do MySQL. Valores DECIMAL chegam como texto (use `Number()`).
 - Quebradas (template AquaTech): `/avisos/*`, `/aquarios/*`, `/empresas/*`, `/medidas/ultimas/:id`, `/medidas/tempo-real/:id`.
 
 ## Login e sessão
 - Cadastro (`POST /usuarios/cadastrar`): nome, e-mail, senha e chave da empresa (`chaveAcesso`). Cria `Usuario` (admin = 0) e depois `login`.
 - Login (`POST /usuarios/autenticar`): só e-mail e senha (a chave não é conferida no login). Body usa `emailServer`/`senhaServer`.
-- Sessão no `sessionStorage`: `ID_USUARIO`, `EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`, `ADMIN_USUARIO`.
+- Sessão no `sessionStorage`: `ID_USUARIO`, `EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`, `ID_EMPRESA`, `ADMIN_USUARIO`. As telas usam `ID_EMPRESA` nas rotas; sem ele, mandam para o login.
 - Usuário de teste do script SQL: `ana@cogumaster.com.br` / `Teste@123` (empresa Cogumaster, chave `COG-7K2M9X`).
 
 ## Páginas (public/)
 - `index.html` (site institucional, `site.css`), `login.html` e `cadastro.html` (`cadastro.css`), `dashboard/calculadora.html` (calculadora pública).
-- `dashboard/dashboard.html`: visão geral. Usa `visao-geral.css` + `visao-geral.js`. Câmara 01 vem do banco (`/medidas/*`, atualiza a cada 5 s); Câmaras 02 e 03, KPIs de sensores e "alertas de hoje" são simulados no JS.
-- `dashboard/historico.html`: `dashboard.css` + `historico.css` + `dashboard.js` (dados 100% simulados; `historico.js` está vazio).
-- `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Alertas fixos no HTML (`<article class="alerta" data-status data-camara data-severidade>`); o JS só filtra e conta.
+- Dashboard, Histórico e Alertas usam só dados do banco (nada simulado) e se atualizam sozinhas. O HTML tem a estrutura com `id`s; o JS monta o conteúdo.
+- `dashboard/dashboard.html`: `visao-geral.css` + `visao-geral.js`. Câmaras, faixas, cards, gráficos, KPIs e alertas recentes; atualiza a cada 5 s. Câmara crítica quando o desvio passa de metade da largura da faixa.
+- `dashboard/historico.html`: `dashboard.css` + `historico.css` + `historico.js`. Gráficos (últimas 24 leituras, ou média por dia em 7/30 dias), tabela, filtros de câmara e tipo, Exportar CSV; atualiza a cada 10 s.
+- `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Não há tabela de alertas: cada alerta é câmara + variável fora da faixa nas últimas 24 h, "Ativo" enquanto a leitura atual está fora e "Resolvido" sozinho quando volta; mais alerta de sensor ativo sem leitura há mais de 5 min. Atualiza a cada 10 s.
+- `js/dashboard.js` não é usado por nenhuma página (era o histórico simulado).
 - `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`).
 - Todas as páginas logadas: `sessao.js` (`validarSessao`/`limparSessao`) e `projecao.js` (zoom para TV/telão, base 1366×768; usa `--vh` no lugar de `100vh`).
 - A sidebar (menu, "Logado como", "Sistema online") é copiada em cada HTML: mudou numa página, mude nas quatro. O CSS dela existe em dois lugares: `visao-geral.css` (dashboard) e `dashboard.css` (demais).
@@ -65,8 +79,9 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Também expõe `GET /sensores/UmidadeAr|UmidadeSolo|Temperatura` na porta 3300 (últimas 100 leituras em memória).
 
 ## Pontos de atenção (dívida conhecida)
-- Faixas ideais no front estão fixas no JS (`faixas` em `visao-geral.js`; `dashboard.js` usa substrato máx. 80, diferente das fases). A tabela `Parametro` ainda não é lida pelo site.
-- O front chama a fase de "Indução"; o banco usa `'Casing'`.
+- O front mostra a fase `'Casing'` do banco como "Indução" (função `nomeFase` nos JS das telas).
+- O `main.js` da aquisição grava sempre `fkSensor = 1` e lê o substrato com `parseInt` (perde a casa decimal).
+- Sensores 2 a 5 dos dados de teste estão "Ativo" sem Arduino: aparecem como alerta de sensor sem leitura.
 - Senhas em texto puro; só `usuarioModel.js` usa `?`; os outros models montam SQL por concatenação.
 - `config.js` abre uma conexão por query e faz `console.log` de todo resultado.
 - Pastas fora de `cogSolutions/` (`/public`, `Entregável - Grupo`) e `cogSolutions/ChartJs/` são cópias antigas ou testes; o código ativo está em `cogSolutions/`.
