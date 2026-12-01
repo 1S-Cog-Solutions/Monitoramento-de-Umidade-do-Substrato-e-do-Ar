@@ -109,7 +109,10 @@ CREATE TABLE leitura (
     Temperatura DECIMAL(4,1) NULL,   
     dtHora      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pkLeitura PRIMARY KEY (id_leitura, fkSensor),
-    CONSTRAINT fkLeituraSensor FOREIGN KEY (fkSensor) REFERENCES sensor(idSensor)
+    CONSTRAINT fkLeituraSensor FOREIGN KEY (fkSensor) REFERENCES sensor(idSensor),
+    -- acelera as views da dashboard (última leitura e histórico de cada sensor);
+    -- o Arduino grava uma leitura a cada 2 s, então a tabela cresce rápido
+    INDEX idxLeituraSensorData (fkSensor, dtHora)
 );
  
  
@@ -284,6 +287,7 @@ INSERT INTO Parametro (fase, faixa_ideal, valor_min, valor_max, fkEmpresa) VALUE
 ('Incubação',     'temperatura', 20.0, 22.0, 1),
 ('Casing',        'umidadeAr',   90.0, 95.0, 1),
 ('Casing',        'umidadeSolo', 70.0, 75.0, 1),
+('Casing',        'temperatura', 23.0, 25.0, 1),
 ('Frutificação',  'umidadeAr',   80.0, 90.0, 1),
 ('Frutificação',  'umidadeSolo', 60.0, 65.0, 1),
 ('Frutificação',  'temperatura', 16.0, 22.0, 1),
@@ -695,84 +699,7 @@ FROM Usuario u
 LEFT JOIN Empresa e ON e.idEmpresa = u.fkEmpresa
 WHERE e.idEmpresa IS NULL;
 
--- Cada view pega a última leitura do sensor 1 que tem aquele campo preenchido
-CREATE OR REPLACE VIEW vw_leitura_faixa_temperatura AS
-SELECT Temperatura
-FROM leitura
-WHERE fkSensor = 1 AND Temperatura IS NOT NULL
-ORDER BY dtHora DESC, id_leitura DESC
-LIMIT 1;
-
-CREATE OR REPLACE VIEW vw_leitura_umidade_ar AS
-SELECT umidadeAr
-FROM leitura
-WHERE fkSensor = 1 AND umidadeAr IS NOT NULL
-ORDER BY dtHora DESC, id_leitura DESC
-LIMIT 1;
-
-CREATE OR REPLACE VIEW vw_leitura_umidade_solo AS
-SELECT umidadeSolo
-FROM leitura
-WHERE fkSensor = 1 AND umidadeSolo IS NOT NULL
-ORDER BY dtHora DESC, id_leitura DESC
-LIMIT 1;
-
-SELECT * FROM vw_leitura_faixa_temperatura;
-SELECT * FROM vw_leitura_umidade_ar;
-SELECT * FROM vw_leitura_umidade_solo;
-
--- Gráficos: as últimas 24 leituras, da mais antiga para a mais nova (cada leitura é um ponto)
-CREATE OR REPLACE VIEW vw_grafico_temperatura AS
-SELECT hora, temperatura
-FROM (
-    SELECT
-        DATE_FORMAT(dtHora, '%H:%i:%s') AS hora,
-        Temperatura AS temperatura,
-        dtHora,
-        id_leitura
-    FROM leitura
-    WHERE fkSensor = 1
-      AND Temperatura IS NOT NULL
-    ORDER BY dtHora DESC, id_leitura DESC
-    LIMIT 24
-) AS ultimas
-ORDER BY dtHora, id_leitura;
-
-CREATE OR REPLACE VIEW vw_grafico_umidade_ar AS
-SELECT hora, umidadeAr
-FROM (
-    SELECT
-        DATE_FORMAT(dtHora, '%H:%i:%s') AS hora,
-        umidadeAr AS umidadeAr,
-        dtHora,
-        id_leitura
-    FROM leitura
-    WHERE fkSensor = 1
-      AND umidadeAr IS NOT NULL
-    ORDER BY dtHora DESC, id_leitura DESC
-    LIMIT 24
-) AS ultimas
-ORDER BY dtHora, id_leitura;
-
-CREATE OR REPLACE VIEW vw_grafico_umidade_solo AS
-SELECT hora, umidadeSolo
-FROM (
-    SELECT
-        DATE_FORMAT(dtHora, '%H:%i:%s') AS hora,
-        umidadeSolo AS umidadeSolo,
-        dtHora,
-        id_leitura
-    FROM leitura
-    WHERE fkSensor = 1
-      AND umidadeSolo IS NOT NULL
-    ORDER BY dtHora DESC, id_leitura DESC
-    LIMIT 24
-) AS ultimas
-ORDER BY dtHora, id_leitura;
-
-SELECT * FROM vw_grafico_temperatura;
-SELECT * FROM vw_grafico_umidade_ar;
-SELECT * FROM vw_grafico_umidade_solo;
+-- As views da dashboard ficam no arquivo views-dashboard.sql (rodar depois deste script)
 
 insert into leitura (Temperatura, umidadeAr, umidadeSolo, fkSensor) values
 	(25.4, 84.2, 78, 1);
