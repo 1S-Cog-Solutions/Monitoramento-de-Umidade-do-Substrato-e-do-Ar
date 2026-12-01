@@ -64,34 +64,33 @@
     <header class="alertas-topo">
         <div>
             <h1>Alertas</h1>
-            <p>Leituras fora da faixa e falhas de sensores registradas nas câmaras.</p>
+            <p>Leituras fora da faixa nas últimas 24 h e sensores sem leitura. O alerta fica resolvido sozinho quando a leitura volta para a faixa.</p>
         </div>
-        <button class="btn-secundario" onclick="resolverTodos()">Marcar todos como resolvidos</button>
     </header>
 
 
     <section class="kpis-alertas">
         <div class="kpi-card vermelho">
             <span class="kpi-label">ALERTAS ATIVOS</span>
-            <strong id="kpi_ativos">3</strong>
+            <strong id="kpi_ativos">—</strong>
             <p>precisam de atenção agora</p>
         </div>
 
         <div class="kpi-card">
             <span class="kpi-label">CRÍTICOS</span>
-            <strong id="kpi_criticos">1</strong>
+            <strong id="kpi_criticos">—</strong>
             <p>fora da faixa ou sem controle</p>
         </div>
 
         <div class="kpi-card">
             <span class="kpi-label">ATENÇÃO</span>
-            <strong id="kpi_atencao">2</strong>
+            <strong id="kpi_atencao">—</strong>
             <p>próximos do limite ou instáveis</p>
         </div>
 
         <div class="kpi-card">
             <span class="kpi-label">RESOLVIDOS HOJE</span>
-            <strong id="kpi_resolvidos">1</strong>
+            <strong id="kpi_resolvidos">—</strong>
             <p>voltaram ao normal</p>
         </div>
     </section>
@@ -99,17 +98,14 @@
 
     <section class="barra-filtros">
         <div class="abas">
-            <button class="aba ativa" onclick="trocarAba(this, 'todos')">Todos <span class="contagem" id="cont_todos">5</span></button>
-            <button class="aba" onclick="trocarAba(this, 'ativo')">Ativos <span class="contagem" id="cont_ativos">3</span></button>
-            <button class="aba" onclick="trocarAba(this, 'resolvido')">Resolvidos <span class="contagem" id="cont_resolvidos">2</span></button>
+            <button class="aba ativa" onclick="trocarAba(this, 'todos')">Todos <span class="contagem" id="cont_todos">0</span></button>
+            <button class="aba" onclick="trocarAba(this, 'ativo')">Ativos <span class="contagem" id="cont_ativos">0</span></button>
+            <button class="aba" onclick="trocarAba(this, 'resolvido')">Resolvidos <span class="contagem" id="cont_resolvidos">0</span></button>
         </div>
 
         <div class="filtros-selects">
             <select id="sel_camara" onchange="aplicarFiltros()" aria-label="Filtrar por câmara">
                 <option value="todas">Todas as câmaras</option>
-                <option value="1">Câmara 01</option>
-                <option value="2">Câmara 02</option>
-                <option value="3">Câmara 03</option>
             </select>
 
             <select id="sel_severidade" onchange="aplicarFiltros()" aria-label="Filtrar por severidade">
@@ -124,101 +120,7 @@
     <section class="alertas-layout">
 
         <div class="lista-alertas">
-
-            <article class="alerta critico" data-status="ativo" data-severidade="critico" data-camara="2" data-dia="hoje">
-                <div class="alerta-corpo">
-                    <div class="alerta-linha1">
-                        <span class="selo">Crítico</span>
-                        <h3>Umidade do substrato fora da faixa</h3>
-                    </div>
-                    <p class="alerta-detalhe">Câmara 02 · Sensor solo capacitivo</p>
-                    <div class="alerta-medida">
-                        <span>Medido <strong class="valor-medido">59,9%</strong></span>
-                        <span>Faixa esperada <strong>60–80%</strong></span>
-                    </div>
-                </div>
-                <div class="alerta-lado">
-                    <span class="alerta-hora">Hoje, 12:00</span>
-                    <span class="status ativo">Ativo</span>
-                    <button class="btn-resolver" onclick="resolver(this)">Marcar como resolvido</button>
-                </div>
-            </article>
-
-            <article class="alerta atencao" data-status="ativo" data-severidade="atencao" data-camara="3" data-dia="hoje">
-                <div class="alerta-corpo">
-                    <div class="alerta-linha1">
-                        <span class="selo">Atenção</span>
-                        <h3>Sensor desconectado temporariamente</h3>
-                    </div>
-                    <p class="alerta-detalhe">Câmara 03 · Sensor DHT11</p>
-                    <div class="alerta-medida">
-                        <span>Última leitura <strong>há 12 min</strong></span>
-                        <span>Intervalo esperado <strong>1 min</strong></span>
-                    </div>
-                </div>
-                <div class="alerta-lado">
-                    <span class="alerta-hora">Hoje, 09:15</span>
-                    <span class="status ativo">Ativo</span>
-                    <button class="btn-resolver" onclick="resolver(this)">Marcar como resolvido</button>
-                </div>
-            </article>
-
-            <article class="alerta atencao" data-status="ativo" data-severidade="atencao" data-camara="1" data-dia="hoje">
-                <div class="alerta-corpo">
-                    <div class="alerta-linha1">
-                        <span class="selo">Atenção</span>
-                        <h3>Temperatura próxima do limite</h3>
-                    </div>
-                    <p class="alerta-detalhe">Câmara 01 · Sensor DHT11</p>
-                    <div class="alerta-medida">
-                        <span>Medido <strong class="valor-medido">21,6°C</strong></span>
-                        <span>Faixa esperada <strong>16–22°C</strong></span>
-                    </div>
-                </div>
-                <div class="alerta-lado">
-                    <span class="alerta-hora">Hoje, 08:40</span>
-                    <span class="status ativo">Ativo</span>
-                    <button class="btn-resolver" onclick="resolver(this)">Marcar como resolvido</button>
-                </div>
-            </article>
-
-            <article class="alerta atencao resolvido" data-status="resolvido" data-severidade="atencao" data-camara="3" data-dia="hoje">
-                <div class="alerta-corpo">
-                    <div class="alerta-linha1">
-                        <span class="selo">Atenção</span>
-                        <h3>Umidade do ar abaixo da faixa</h3>
-                    </div>
-                    <p class="alerta-detalhe">Câmara 03 · Sensor DHT11</p>
-                    <div class="alerta-medida">
-                        <span>Pico <strong>76%</strong></span>
-                        <span>Faixa esperada <strong>80–90%</strong></span>
-                    </div>
-                </div>
-                <div class="alerta-lado">
-                    <span class="alerta-hora">Hoje, 08:00</span>
-                    <span class="status resolvido">Resolvido</span>
-                    <button class="btn-resolver" onclick="resolver(this)">Marcar como resolvido</button>
-                </div>
-            </article>
-
-            <article class="alerta critico resolvido" data-status="resolvido" data-severidade="critico" data-camara="1" data-dia="ontem">
-                <div class="alerta-corpo">
-                    <div class="alerta-linha1">
-                        <span class="selo">Crítico</span>
-                        <h3>Temperatura acima da faixa</h3>
-                    </div>
-                    <p class="alerta-detalhe">Câmara 01 · Sensor DHT11</p>
-                    <div class="alerta-medida">
-                        <span>Pico <strong>23,4°C</strong></span>
-                        <span>Faixa esperada <strong>16–22°C</strong></span>
-                    </div>
-                </div>
-                <div class="alerta-lado">
-                    <span class="alerta-hora">Ontem, 22:10</span>
-                    <span class="status resolvido">Resolvido</span>
-                    <button class="btn-resolver" onclick="resolver(this)">Marcar como resolvido</button>
-                </div>
-            </article>
+            <div class="lista-alertas" id="alertas_itens"></div>
 
             <p class="sem-alertas" id="sem_alertas" hidden>Nenhum alerta encontrado com esses filtros.</p>
         </div>
@@ -228,35 +130,12 @@
 
             <div class="painel">
                 <h2>Alertas por origem</h2>
-                <div class="origem-lista">
-                    <div class="origem-item">
-                        <div class="origem-linha"><span>Temperatura</span><strong>2</strong></div>
-                        <div class="barra"><div class="barra-preenchida temperatura" style="width: 100%"></div></div>
-                    </div>
-                    <div class="origem-item">
-                        <div class="origem-linha"><span>Umidade do ar</span><strong>1</strong></div>
-                        <div class="barra"><div class="barra-preenchida ar" style="width: 50%"></div></div>
-                    </div>
-                    <div class="origem-item">
-                        <div class="origem-linha"><span>Umidade do substrato</span><strong>1</strong></div>
-                        <div class="barra"><div class="barra-preenchida substrato" style="width: 50%"></div></div>
-                    </div>
-                    <div class="origem-item">
-                        <div class="origem-linha"><span>Conexão do sensor</span><strong>1</strong></div>
-                        <div class="barra"><div class="barra-preenchida conexao" style="width: 50%"></div></div>
-                    </div>
-                </div>
+                <div class="origem-lista" id="origem_lista"></div>
             </div>
 
             <div class="painel">
-                <h2>Limites de alerta</h2>
-                <ul class="limites-lista">
-                    <li><span>Temperatura</span><strong>16–22°C</strong></li>
-                    <li><span>Umidade do ar</span><strong>80–90%</strong></li>
-                    <li><span>Umidade do substrato</span><strong>60–80%</strong></li>
-                    <li><span>Sensor sem leitura</span><strong>; 5 min</strong></li>
-                </ul>
-                <a href="#" class="link-suave">Editar limites em Configurações</a>
+                <h2 id="titulo_limites">Limites de alerta</h2>
+                <ul class="limites-lista" id="limites_lista"></ul>
             </div>
 
         </div>
