@@ -1,10 +1,10 @@
-#include "DHT.h"
+y,i#include "DHT.h"
 
 #define TIPO_SENSOR DHT11
 
 const int PINO_SENSOR_DHT11 = 7;
 const int PINO_SOLO = A0;
-
+fl0E
 const int ValorAr   = 550;
 const int ValorAgua = 230;
 
