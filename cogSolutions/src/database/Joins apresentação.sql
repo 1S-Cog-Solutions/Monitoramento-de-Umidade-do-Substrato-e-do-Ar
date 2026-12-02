@@ -1,17 +1,26 @@
+-- =====================================================================
+-- JOINS DA APRESENTAÇÃO - Cog Solutions
+-- Rodar DEPOIS do MonitoramentoCogumelo.sql (usa os dados de teste dele).
+-- =====================================================================
+
+USE cog_solutions;
 
 -- testes ---------
 
 SELECT * FROM Empresa;
 SELECT * FROM Usuario;
-SELECT * FROM login;
-SELECT * FROM ambienteCultivo;
-SELECT * FROM leitura;
-SELECT * FROM sensor;
+SELECT * FROM Login;
+SELECT * FROM AmbienteCultivo;
 SELECT * FROM Endereco;
-SELECT * FROM lote;
+SELECT * FROM Fase_cultivo;
+SELECT * FROM camaras;
 SELECT * FROM Parametro;
+SELECT * FROM Sensor;
+SELECT * FROM Leitura;
+SELECT * FROM Aviso;
 
--- ===== A1 LOGIN -> USUARIO -> EMPRESA =====
+
+-- ===== A) LOGIN -> USUARIO -> EMPRESA =====
 
 -- A1 JOIN: cada login com o usuário e a empresa dele
 SELECT lg.idLogin,
@@ -19,285 +28,247 @@ SELECT lg.idLogin,
        u.nome         AS usuario,
        e.Empresa_nome AS empresa,
        u.admin
-FROM login lg
-JOIN Usuario u ON u.idUsuario = lg.fkUsuario
-JOIN Empresa e ON e.idEmpresa = u.fkEmpresa
+FROM Login lg
+JOIN Usuario u ON u.idUsuario = lg.fk_Usuario
+JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
 ORDER BY e.Empresa_nome, u.nome;
 
--- ===== 2) CAMINHO: EMPRESA -> ENDEREÇO -> USUÁRIOS -> LOGIN =====
- 
--- B1 JOIN: empresas e seus endereços
-SELECT e.idEmpresa,
-       e.Empresa_nome                           AS empresa,
+-- A2 Autenticação: e-mail + chave de acesso da empresa + senha (retorna 1 linha se tudo estiver certo)
+SELECT u.idUsuario, u.nome, u.admin, e.Empresa_nome AS empresa
+FROM Login lg
+JOIN Usuario u ON u.idUsuario = lg.fk_Usuario
+JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
+WHERE lg.email = 'ana@cogumaster.com.br'
+  AND e.chaveAcesso = 'COG-7K2M9X'
+  AND lg.senha = 'Teste@123';
+
+-- A3 Autenticação com a chave de outra empresa (não retorna nenhuma linha)
+SELECT u.idUsuario, u.nome, u.admin, e.Empresa_nome AS empresa
+FROM Login lg
+JOIN Usuario u ON u.idUsuario = lg.fk_Usuario
+JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
+WHERE lg.email = 'ana@cogumaster.com.br'
+  AND e.chaveAcesso = 'EST-4P8Q1Z'
+  AND lg.senha = 'Teste@123';
+
+-- A4 LEFT JOIN: usuários sem login (não conseguem entrar no sistema)
+SELECT u.idUsuario, u.nome
+FROM Usuario u
+LEFT JOIN Login lg ON lg.fk_Usuario = u.idUsuario
+WHERE lg.idLogin IS NULL;
+
+
+-- ===== B) EMPRESA -> AMBIENTE DE CULTIVO -> ENDEREÇO =====
+
+-- B1 JOIN: ambientes de cultivo de cada empresa com o endereço
+SELECT e.Empresa_nome                           AS empresa,
+       a.nome                                   AS ambiente,
+       a.capacidade_sacos,
        CONCAT(en.logradouro, ', ', en.numero)   AS endereco,
-       en.cidade,
-       en.UF
+       CONCAT(en.cidade, '/', en.UF)            AS cidade
 FROM Empresa e
-JOIN Endereco en ON en.fkEmpresa = e.idEmpresa
-ORDER BY e.Empresa_nome, en.cidade;
- 
- -- ===== 3) FAIXA IDEAL (TABELA PARAMETRO, 5 FASES) COM LEITURA =====
- 
--- E1 As faixas ideais de cada empresa, na ordem das fases do cultivo
---    (Compostagem, Pasteurização, Incubação, Casing, Frutificação)
-SELECT e.Empresa_nome AS empresa,
-       p.fase,
-       p.faixa_ideal  AS parametro,
-       p.valor_min,
-       p.valor_max
-FROM Parametro p
-JOIN Empresa e ON e.idEmpresa = p.fkEmpresa
-ORDER BY e.Empresa_nome, p.idfaixa_ideal;
- 
- 
- -- ===== D) LEITURA -> SENSOR =====
- 
--- D1 JOIN: leituras com o sensor e a câmara (mais recentes primeiro)
-SELECT l.id_leitura,
-       l.dtHora,
-       a.nome AS camara,
-       s.idSensor,
-       s.tipo AS sensor,
-       l.umidadeAr,
-       l.umidadeSolo,
-       l.Temperatura
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-ORDER BY l.dtHora DESC, l.id_leitura;
- 
- 
- 
- 
--- B2 Caminho completo: empresa -> endereço -> usuários -> login
---    LEFT JOIN em tudo para aparecerem empresas sem endereço, sem usuários ou sem login
-SELECT e.Empresa_nome                       AS empresa,
-       CONCAT(en.cidade, '/', en.UF)        AS cidade,
-       u.nome                               AS usuario,
-       lg.email                             AS emailLogin
-FROM Empresa e
-LEFT JOIN Endereco en ON en.fkEmpresa = e.idEmpresa
-LEFT JOIN Usuario u   ON u.fkEmpresa  = e.idEmpresa
-LEFT JOIN login lg    ON lg.fkUsuario = u.idUsuario
-ORDER BY e.Empresa_nome, u.nome;
- 
--- B3 auto JOIN: cada filial com a sua matriz (FkMatriz = idEmpresa da matriz)
-SELECT f.idEmpresa,
-       f.Empresa_nome AS filial,
-       m.Empresa_nome AS matriz
-FROM Empresa f
-JOIN Empresa m ON m.idEmpresa = f.FkMatriz
-ORDER BY m.Empresa_nome, f.Empresa_nome;
- 
--- B4 auto RIGHT JOIN: todas as matrizes e as suas filiais (matriz sem filial aparece com filial vazia)
-SELECT m.idEmpresa,
-       m.Empresa_nome AS matriz,
-       f.Empresa_nome AS filial
-FROM Empresa f
-RIGHT JOIN Empresa m ON f.FkMatriz = m.idEmpresa
-WHERE m.FkMatriz IS NULL
-ORDER BY m.Empresa_nome, f.Empresa_nome;
- 
--- B5 Filiais com a matriz e o endereço da filial
-SELECT f.Empresa_nome                       AS filial,
-       m.Empresa_nome                       AS matriz,
-       CONCAT(en.cidade, '/', en.UF)        AS cidadeDaFilial
-FROM Empresa f
-JOIN Empresa m   ON m.idEmpresa = f.FkMatriz
-JOIN Endereco en ON en.fkEmpresa = f.idEmpresa;
- 
- 
--- ===== C) EMPRESA -> AMBIENTE -> LOTE =====
- 
--- C1 JOIN: empresa, câmara e lotes
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.id_lote,
-       lo.fase_atual  AS fase,
-       lo.dt_inicio,
-       lo.dt_final
-FROM Empresa e
-JOIN ambienteCultivo a ON a.fkEmpresa          = e.idEmpresa
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-ORDER BY e.Empresa_nome, a.nome, lo.dt_inicio;
- 
--- C2 RIGHT JOIN: todas as empresas, mesmo sem câmara e sem lote
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.fase_atual  AS fase,
-       lo.dt_inicio,
-       lo.dt_final
-FROM lote lo
-RIGHT JOIN ambienteCultivo a ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-RIGHT JOIN Empresa e         ON a.fkEmpresa          = e.idEmpresa
-ORDER BY e.Empresa_nome, a.nome, lo.dt_inicio;
- 
--- C3 Lotes em andamento (sem data final)
-SELECT e.Empresa_nome AS empresa, a.nome AS camara, lo.id_lote, lo.fase_atual AS fase, lo.dt_inicio
-FROM lote lo
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = lo.fkAmbienteCultivo
-JOIN Empresa e         ON e.idEmpresa         = a.fkEmpresa
-WHERE lo.dt_final IS NULL
+JOIN AmbienteCultivo a ON a.fk_Empresa         = e.idEmpresa
+JOIN Endereco en       ON en.fk_ambienteCultivo = a.IdAmbienteCultivo
 ORDER BY e.Empresa_nome, a.nome;
- 
- 
--- ===== D) LEITURA -> SENSOR =====
- 
+
+-- B2 LEFT JOIN: todas as empresas, mesmo sem ambiente ou sem endereço
+SELECT e.Empresa_nome                  AS empresa,
+       a.nome                          AS ambiente,
+       CONCAT(en.cidade, '/', en.UF)   AS cidade
+FROM Empresa e
+LEFT JOIN AmbienteCultivo a ON a.fk_Empresa          = e.idEmpresa
+LEFT JOIN Endereco en       ON en.fk_ambienteCultivo = a.IdAmbienteCultivo
+ORDER BY e.Empresa_nome, a.nome;
+
+-- B3 RIGHT JOIN: ambientes de cultivo sem endereço cadastrado
+SELECT a.IdAmbienteCultivo, a.nome AS ambiente
+FROM Endereco en
+RIGHT JOIN AmbienteCultivo a ON en.fk_ambienteCultivo = a.IdAmbienteCultivo
+WHERE en.idEndereco IS NULL;
+
+-- B4 Capacidade total (sacos) de cada empresa
+SELECT e.Empresa_nome                       AS empresa,
+       COUNT(a.IdAmbienteCultivo)           AS qtdAmbientes,
+       COALESCE(SUM(a.capacidade_sacos), 0) AS capacidadeTotal
+FROM Empresa e
+LEFT JOIN AmbienteCultivo a ON a.fk_Empresa = e.idEmpresa
+GROUP BY e.idEmpresa, e.Empresa_nome
+ORDER BY capacidadeTotal DESC;
+
+
+-- ===== C) AMBIENTE -> CÂMARAS -> FASE DO CULTIVO =====
+
+-- C1 JOIN: cada câmara com o ambiente, a empresa e a fase atual
+SELECT e.Empresa_nome AS empresa,
+       a.nome         AS ambiente,
+       c.idCamara,
+       f.nome         AS fase,
+       c.dt_inicio,
+       c.dt_final
+FROM camaras c
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+JOIN Empresa e         ON e.idEmpresa         = a.fk_Empresa
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+ORDER BY e.Empresa_nome, a.nome, c.idCamara;
+
+-- C2 RIGHT JOIN: todas as empresas, mesmo sem câmara
+SELECT e.Empresa_nome AS empresa,
+       a.nome         AS ambiente,
+       c.idCamara,
+       f.nome         AS fase
+FROM camaras c
+JOIN Fase_cultivo f           ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+RIGHT JOIN AmbienteCultivo a  ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+RIGHT JOIN Empresa e          ON e.idEmpresa         = a.fk_Empresa
+ORDER BY e.Empresa_nome, a.nome, c.idCamara;
+
+-- C3 Quantas câmaras estão em cada fase
+SELECT f.nome            AS fase,
+       COUNT(c.idCamara) AS qtdCamaras
+FROM Fase_cultivo f
+LEFT JOIN camaras c ON c.Fk_fase_cultivo = f.id_Fase_cultivo
+                   AND c.dt_final IS NULL
+GROUP BY f.id_Fase_cultivo, f.nome
+ORDER BY f.id_Fase_cultivo;
+
+
+-- ===== D) LEITURA -> SENSOR -> CÂMARA =====
+
 -- D1 JOIN: leituras com o sensor e a câmara (mais recentes primeiro)
 SELECT l.id_leitura,
        l.dtHora,
-       a.nome AS camara,
+       c.idCamara,
+       a.nome AS ambiente,
        s.idSensor,
        s.tipo AS sensor,
        l.umidadeAr,
        l.umidadeSolo,
        l.Temperatura
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor          = l.fkSensor
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
 ORDER BY l.dtHora DESC, l.id_leitura;
- 
+
 -- D2 Só o DHT11: umidade do ar e temperatura
-SELECT l.dtHora, a.nome AS camara, s.idSensor, l.umidadeAr, l.Temperatura
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
+SELECT l.dtHora, c.idCamara, s.idSensor, l.umidadeAr, l.Temperatura
+FROM Leitura l
+JOIN Sensor s  ON s.idSensor = l.fkSensor
+JOIN camaras c ON c.idCamara = s.fk_camaras
 WHERE s.tipo = 'DHT11'
 ORDER BY l.dtHora DESC;
- 
+
 -- D3 Só o capacitivo: umidade do solo (substrato)
-SELECT l.dtHora, a.nome AS camara, s.idSensor, l.umidadeSolo
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
+SELECT l.dtHora, c.idCamara, s.idSensor, l.umidadeSolo
+FROM Leitura l
+JOIN Sensor s  ON s.idSensor = l.fkSensor
+JOIN camaras c ON c.idCamara = s.fk_camaras
 WHERE s.tipo = 'Capacitivo - Substrato'
 ORDER BY l.dtHora DESC;
- 
--- D4 Leitura + lote: o lote é descoberto pela câmara do sensor e pela data da leitura
+
+-- D4 Leitura + fase da câmara onde o sensor está
 SELECT l.id_leitura,
        l.dtHora,
-       a.nome        AS camara,
-       lo.id_lote,
-       lo.fase_atual AS fase,
-       s.tipo        AS sensor,
+       c.idCamara,
+       f.nome AS fase,
+       s.tipo AS sensor,
        l.umidadeAr,
        l.umidadeSolo,
        l.Temperatura
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-ORDER BY lo.id_lote, l.dtHora;
- 
- 
- 
--- E2 RIGHT JOIN: todas as empresas e as faixas que elas têm (empresa sem faixa aparece com faixa vazia)
-SELECT e.Empresa_nome AS empresa,
-       p.fase,
-       p.faixa_ideal  AS parametro,
+FROM Leitura l
+JOIN Sensor s       ON s.idSensor        = l.fkSensor
+JOIN camaras c      ON c.idCamara        = s.fk_camaras
+JOIN Fase_cultivo f ON f.id_Fase_cultivo = c.Fk_fase_cultivo
+ORDER BY c.idCamara, l.dtHora;
+
+
+-- ===== E) FASE DO CULTIVO -> PARÂMETRO (FAIXA IDEAL) =====
+
+-- E1 Faixas ideais de cada fase, na ordem do cultivo
+SELECT f.nome         AS fase,
+       p.faixa_ideal  AS variavel,
        p.valor_min,
-       p.valor_max
+       p.valor_max,
+       p.metrica
 FROM Parametro p
-RIGHT JOIN Empresa e ON p.fkEmpresa = e.idEmpresa
-ORDER BY e.Empresa_nome, p.idfaixa_ideal;
- 
--- E3 Faixa ideal + leitura (umidade do ar, DHT11): cada leitura com os limites da fase do lote
-SELECT a.nome        AS camara,
-       lo.fase_atual AS fase,
+JOIN Fase_cultivo f ON f.id_Fase_cultivo = p.Fk_Fase_cultivo
+ORDER BY f.id_Fase_cultivo, p.id_Parametro;
+
+-- E2 Faixa ideal de cada câmara (pela fase atual dela)
+SELECT c.idCamara,
+       f.nome                                                   AS fase,
+       p.faixa_ideal                                            AS variavel,
+       CONCAT(p.valor_min, ' a ', p.valor_max, ' ', p.metrica)  AS faixa
+FROM camaras c
+JOIN Fase_cultivo f ON f.id_Fase_cultivo = c.Fk_fase_cultivo
+JOIN Parametro p    ON p.Fk_Fase_cultivo = f.id_Fase_cultivo
+ORDER BY c.idCamara, p.id_Parametro;
+
+-- E3 Faixa ideal + leitura (umidade do ar): cada leitura com os limites da fase da câmara
+SELECT c.idCamara,
+       f.nome        AS fase,
        l.dtHora,
        l.umidadeAr   AS valorLido,
        p.valor_min,
        p.valor_max
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-                      AND s.tipo = 'DHT11'
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa  = a.fkEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'umidadeAr'
-ORDER BY a.nome, l.dtHora;
- 
- 
--- ===== F) DASHBOARD COM ALERTA (FAIXA IDEAL + LEITURA) =====
--- Alerta = leitura abaixo do mínimo ou acima do máximo da faixa da empresa para a fase do lote
--- O DHT11 gera alerta de umidade do ar e de temperatura; o capacitivo, de umidade do solo
- 
--- F1 Alerta de umidade do AR (DHT11)
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.fase_atual  AS fase,
-       l.dtHora,
-       l.umidadeAr    AS valorLido,
-       p.valor_min,
-       p.valor_max
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-                      AND s.tipo = 'DHT11'
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN Empresa e         ON e.idEmpresa         = a.fkEmpresa
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa  = e.idEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'umidadeAr'
+FROM Leitura l
+JOIN Sensor s       ON s.idSensor        = l.fkSensor
+JOIN camaras c      ON c.idCamara        = s.fk_camaras
+JOIN Fase_cultivo f ON f.id_Fase_cultivo = c.Fk_fase_cultivo
+JOIN Parametro p    ON p.Fk_Fase_cultivo = f.id_Fase_cultivo
+                   AND p.faixa_ideal     = 'umidadeAr'
+WHERE l.umidadeAr IS NOT NULL
+ORDER BY c.idCamara, l.dtHora;
+
+
+-- ===== F) ALERTAS CALCULADOS (LEITURA FORA DA FAIXA IDEAL) =====
+-- Alerta = leitura abaixo do mínimo ou acima do máximo da faixa da fase da câmara
+
+-- F1 Umidade do AR fora da faixa
+SELECT e.Empresa_nome AS empresa, c.idCamara, f.nome AS fase,
+       l.dtHora, l.umidadeAr AS valorLido, p.valor_min, p.valor_max
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor          = l.fkSensor
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+JOIN Empresa e         ON e.idEmpresa         = a.fk_Empresa
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+JOIN Parametro p       ON p.Fk_Fase_cultivo   = f.id_Fase_cultivo
+                      AND p.faixa_ideal       = 'umidadeAr'
 WHERE l.umidadeAr < p.valor_min OR l.umidadeAr > p.valor_max
 ORDER BY l.dtHora;
- 
--- F2 Alerta de TEMPERATURA (DHT11)
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.fase_atual  AS fase,
-       l.dtHora,
-       l.Temperatura  AS valorLido,
-       p.valor_min,
-       p.valor_max
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-                      AND s.tipo = 'DHT11'
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN Empresa e         ON e.idEmpresa         = a.fkEmpresa
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa  = e.idEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'temperatura'
+
+-- F2 TEMPERATURA fora da faixa
+SELECT e.Empresa_nome AS empresa, c.idCamara, f.nome AS fase,
+       l.dtHora, l.Temperatura AS valorLido, p.valor_min, p.valor_max
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor          = l.fkSensor
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+JOIN Empresa e         ON e.idEmpresa         = a.fk_Empresa
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+JOIN Parametro p       ON p.Fk_Fase_cultivo   = f.id_Fase_cultivo
+                      AND p.faixa_ideal       = 'temperatura'
 WHERE l.Temperatura < p.valor_min OR l.Temperatura > p.valor_max
 ORDER BY l.dtHora;
- 
--- F3 Alerta de umidade do SOLO (sensor capacitivo)
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.fase_atual  AS fase,
-       l.dtHora,
-       l.umidadeSolo  AS valorLido,
-       p.valor_min,
-       p.valor_max
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-                      AND s.tipo = 'Capacitivo - Substrato'
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN Empresa e         ON e.idEmpresa         = a.fkEmpresa
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa  = e.idEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'umidadeSolo'
+
+-- F3 Umidade do SOLO (substrato) fora da faixa
+SELECT e.Empresa_nome AS empresa, c.idCamara, f.nome AS fase,
+       l.dtHora, l.umidadeSolo AS valorLido, p.valor_min, p.valor_max
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor          = l.fkSensor
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+JOIN Empresa e         ON e.idEmpresa         = a.fk_Empresa
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+JOIN Parametro p       ON p.Fk_Fase_cultivo   = f.id_Fase_cultivo
+                      AND p.faixa_ideal       = 'umidadeSolo'
 WHERE l.umidadeSolo < p.valor_min OR l.umidadeSolo > p.valor_max
 ORDER BY l.dtHora;
- 
--- F4 DASHBOARD do DHT11: umidade do ar e temperatura na mesma linha, cada uma com a sua faixa ideal
---    LEFT JOIN nas faixas porque algumas fases não têm faixa de ar ou de temperatura (ex.: Compostagem e Casing)
-SELECT e.Empresa_nome AS empresa,
-       a.nome         AS camara,
-       lo.fase_atual  AS fase,
+
+-- F4 DASHBOARD: ar e temperatura na mesma linha, cada um com a sua faixa
+SELECT c.idCamara,
+       f.nome         AS fase,
        l.dtHora,
        l.umidadeAr,
        pa.valor_min   AS arMin,
@@ -305,88 +276,125 @@ SELECT e.Empresa_nome AS empresa,
        l.Temperatura,
        pt.valor_min   AS tempMin,
        pt.valor_max   AS tempMax
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-                      AND s.tipo = 'DHT11'
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN Empresa e         ON e.idEmpresa         = a.fkEmpresa
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-LEFT JOIN Parametro pa ON pa.fkEmpresa  = e.idEmpresa
-                      AND pa.fase        = lo.fase_atual
-                      AND pa.faixa_ideal = 'umidadeAr'
-LEFT JOIN Parametro pt ON pt.fkEmpresa  = e.idEmpresa
-                      AND pt.fase        = lo.fase_atual
-                      AND pt.faixa_ideal = 'temperatura'
-WHERE l.umidadeAr < pa.valor_min OR l.umidadeAr > pa.valor_max
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor        = l.fkSensor
+JOIN camaras c         ON c.idCamara        = s.fk_camaras
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo = c.Fk_fase_cultivo
+LEFT JOIN Parametro pa ON pa.Fk_Fase_cultivo = f.id_Fase_cultivo AND pa.faixa_ideal = 'umidadeAr'
+LEFT JOIN Parametro pt ON pt.Fk_Fase_cultivo = f.id_Fase_cultivo AND pt.faixa_ideal = 'temperatura'
+WHERE l.umidadeAr   < pa.valor_min OR l.umidadeAr   > pa.valor_max
    OR l.Temperatura < pt.valor_min OR l.Temperatura > pt.valor_max
-ORDER BY l.dtHora, a.nome;
- 
- 
--- ===== G) JOINS DE APOIO (falhas de monitoramento) =====
- 
--- G1 RIGHT JOIN: sensores sem nenhuma leitura (possível falha de comunicação)
-SELECT s.idSensor, s.tipo, s.statuss AS status, a.nome AS camara
-FROM leitura l
-RIGHT JOIN sensor s    ON l.fkSensor = s.idSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
+ORDER BY l.dtHora, c.idCamara;
+
+
+-- ===== G) AVISOS REGISTRADOS (TABELA AVISO) =====
+
+-- G1 JOIN: cada aviso com a leitura, o sensor, a câmara e a faixa que foi violada
+SELECT av.idAviso,
+       av.nivel,
+       av.dtHora,
+       c.idCamara,
+       s.idSensor,
+       p.faixa_ideal                                   AS variavel,
+       CASE p.faixa_ideal
+           WHEN 'temperatura' THEN l.Temperatura
+           WHEN 'umidadeAr'   THEN l.umidadeAr
+           ELSE l.umidadeSolo
+       END                                             AS valorLido,
+       CONCAT(p.valor_min, ' a ', p.valor_max, ' ', p.metrica) AS faixaIdeal
+FROM Aviso av
+JOIN Leitura l   ON l.id_leitura  = av.fk_Leitura
+                AND l.fkSensor    = av.fk_Sensor
+JOIN Sensor s    ON s.idSensor    = l.fkSensor
+JOIN camaras c   ON c.idCamara    = s.fk_camaras
+JOIN Parametro p ON p.id_Parametro = av.fk_Parametro
+ORDER BY av.dtHora DESC, av.idAviso;
+
+-- G2 Quantidade de avisos por câmara e nível
+SELECT c.idCamara,
+       av.nivel,
+       COUNT(*) AS qtdAvisos
+FROM Aviso av
+JOIN Sensor s  ON s.idSensor = av.fk_Sensor
+JOIN camaras c ON c.idCamara = s.fk_camaras
+GROUP BY c.idCamara, av.nivel
+ORDER BY c.idCamara, av.nivel;
+
+-- G3 LEFT JOIN: leituras de substrato fora da faixa que ainda não geraram aviso
+SELECT l.id_leitura, l.fkSensor, l.dtHora, l.umidadeSolo, p.valor_min, p.valor_max
+FROM Leitura l
+JOIN Sensor s       ON s.idSensor        = l.fkSensor
+JOIN camaras c      ON c.idCamara        = s.fk_camaras
+JOIN Parametro p    ON p.Fk_Fase_cultivo = c.Fk_fase_cultivo
+                   AND p.faixa_ideal     = 'umidadeSolo'
+LEFT JOIN Aviso av  ON av.fk_Leitura     = l.id_leitura
+                   AND av.fk_Sensor      = l.fkSensor
+                   AND av.fk_Parametro   = p.id_Parametro
+WHERE (l.umidadeSolo < p.valor_min OR l.umidadeSolo > p.valor_max)
+  AND av.idAviso IS NULL;
+
+
+-- ===== H) JOINS DE APOIO (falhas de monitoramento) =====
+
+-- H1 RIGHT JOIN: sensores sem nenhuma leitura (possível falha de comunicação)
+SELECT s.idSensor, s.tipo, s.statuss AS status, s.fk_camaras AS idCamara
+FROM Leitura l
+RIGHT JOIN Sensor s ON l.fkSensor = s.idSensor
 WHERE l.id_leitura IS NULL;
- 
--- G2 RIGHT JOIN: câmaras sem nenhum sensor instalado
-SELECT e.Empresa_nome AS empresa, a.IdAmbienteCultivo, a.nome AS camara
-FROM sensor s
-RIGHT JOIN ambienteCultivo a ON s.fkAmbienteCultivo = a.IdAmbienteCultivo
-JOIN Empresa e               ON e.idEmpresa = a.fkEmpresa
+
+-- H2 RIGHT JOIN: câmaras sem nenhum sensor instalado
+SELECT a.nome AS ambiente, c.idCamara
+FROM Sensor s
+RIGHT JOIN camaras c   ON s.fk_camaras        = c.idCamara
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
 WHERE s.idSensor IS NULL;
- 
- 
--- ===== H) HIERARQUIA DE USUÁRIOS =====
- 
--- H1 JOIN: usuários que têm empresa
+
+
+-- ===== I) HIERARQUIA DE USUÁRIOS =====
+
+-- I1 JOIN: usuários que têm empresa
 SELECT u.idUsuario, u.nome AS usuario, e.Empresa_nome AS empresa
 FROM Usuario u
-JOIN Empresa e ON e.idEmpresa = u.fkEmpresa
+JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
 ORDER BY e.Empresa_nome, u.nome;
- 
--- H2 auto JOIN: usuário e seu responsável
---    LEFT JOIN para os gestores (sem responsável) não sumirem do resultado
+
+-- I2 auto JOIN: usuário e seu supervisor
+--    LEFT JOIN para quem não tem supervisor não sumir do resultado
 SELECT u.idUsuario,
        u.nome AS usuario,
-       r.nome AS responsavel
+       s.nome AS supervisor
 FROM Usuario u
-LEFT JOIN Usuario r ON r.idUsuario = u.fkResponsavel
+LEFT JOIN Usuario s ON s.idUsuario = u.fk_supervisor
 ORDER BY u.idUsuario;
- 
--- H3 Visão completa: usuário + empresa + responsável
+
+-- I3 Visão completa: usuário + empresa + supervisor
 SELECT u.idUsuario,
        u.nome         AS usuario,
        e.Empresa_nome AS empresa,
-       r.nome         AS responsavel
+       s.nome         AS supervisor
 FROM Usuario u
-LEFT JOIN Empresa e ON e.idEmpresa  = u.fkEmpresa
-LEFT JOIN Usuario r ON r.idUsuario  = u.fkResponsavel
+LEFT JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
+LEFT JOIN Usuario s ON s.idUsuario = u.fk_supervisor
 ORDER BY e.Empresa_nome, u.nome;
- 
--- H4 Cadeia hierárquica (usuário -> responsável -> responsável do responsável)
+
+-- I4 Cadeia hierárquica (usuário -> supervisor -> supervisor do supervisor)
 SELECT u.nome  AS usuario,
-       r.nome  AS responsavel,
-       r2.nome AS responsavelDoResponsavel
+       s.nome  AS supervisor,
+       s2.nome AS supervisorDoSupervisor
 FROM Usuario u
-LEFT JOIN Usuario r  ON r.idUsuario  = u.fkResponsavel
-LEFT JOIN Usuario r2 ON r2.idUsuario = r.fkResponsavel
-WHERE u.fkResponsavel IS NOT NULL;
- 
--- H5 Cada responsável com os seus subordinados diretos
-SELECT r.nome AS responsavel,
+LEFT JOIN Usuario s  ON s.idUsuario  = u.fk_supervisor
+LEFT JOIN Usuario s2 ON s2.idUsuario = s.fk_supervisor
+WHERE u.fk_supervisor IS NOT NULL;
+
+-- I5 Cada supervisor com os seus subordinados diretos
+SELECT s.nome AS supervisor,
        u.nome AS subordinado
-FROM Usuario r
-JOIN Usuario u ON u.fkResponsavel = r.idUsuario
-ORDER BY r.nome, u.nome;
- 
--- H6 Usuários sem empresa
+FROM Usuario s
+JOIN Usuario u ON u.fk_supervisor = s.idUsuario
+ORDER BY s.nome, u.nome;
+
+-- I6 Usuários sem empresa
 SELECT u.idUsuario, u.nome
 FROM Usuario u
-LEFT JOIN Empresa e ON e.idEmpresa = u.fkEmpresa
+LEFT JOIN Empresa e ON e.idEmpresa = u.fk_Empresa
 WHERE e.idEmpresa IS NULL;
- 

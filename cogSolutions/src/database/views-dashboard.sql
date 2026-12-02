@@ -4,17 +4,43 @@
 --
 -- Todas as views têm idEmpresa e idAmbiente, para a API filtrar os dados
 -- de cada cliente com: WHERE idEmpresa = ? AND idAmbiente = ?
+--
+-- Na dashboard, cada "câmara" é uma linha da tabela camaras:
+--   idAmbiente = camaras.idCamara  (o nome da coluna ficou igual para o
+--                                   front e as rotas continuarem iguais)
+--   camara     = 'Câmara 01', 'Câmara 02'...
+--   ambiente   = nome do galpão/estufa (AmbienteCultivo) onde a câmara fica
+-- A fase e a faixa ideal são as da fase atual da câmara (Fase_cultivo + Parametro).
 -- =====================================================================
 
 USE cog_solutions;
 
--- As views antigas (fixas no sensor 1 e sem empresa) foram substituídas pelas de baixo
-DROP VIEW IF EXISTS vw_leitura_faixa_temperatura;
-DROP VIEW IF EXISTS vw_leitura_umidade_ar;
-DROP VIEW IF EXISTS vw_leitura_umidade_solo;
-DROP VIEW IF EXISTS vw_grafico_temperatura;
-DROP VIEW IF EXISTS vw_grafico_umidade_ar;
-DROP VIEW IF EXISTS vw_grafico_umidade_solo;
+
+-- ---------------------------------------------------------------------
+-- 0) CÂMARA COMPLETA (base das outras views)
+-- Uma linha por câmara: empresa, ambiente, fase atual e a faixa ideal de
+-- cada variável. LEFT JOIN para a câmara aparecer mesmo sem faixa cadastrada.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW vw_camara_faixas AS
+SELECT a.fk_Empresa                                AS idEmpresa,
+       c.idCamara                                  AS idAmbiente,
+       CONCAT('Câmara ', LPAD(c.idCamara, 2, '0')) COLLATE utf8mb4_0900_ai_ci AS camara,
+       a.nome                                      AS ambiente,
+       f.nome                                      AS fase,
+       c.dt_inicio,
+       c.dt_final,
+       pt.valor_min                                AS temperaturaMin,
+       pt.valor_max                                AS temperaturaMax,
+       pa.valor_min                                AS umidadeArMin,
+       pa.valor_max                                AS umidadeArMax,
+       ps.valor_min                                AS umidadeSoloMin,
+       ps.valor_max                                AS umidadeSoloMax
+FROM camaras c
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+JOIN Fase_cultivo f    ON f.id_Fase_cultivo   = c.Fk_fase_cultivo
+LEFT JOIN Parametro pt ON pt.Fk_Fase_cultivo  = f.id_Fase_cultivo AND pt.faixa_ideal = 'temperatura'
+LEFT JOIN Parametro pa ON pa.Fk_Fase_cultivo  = f.id_Fase_cultivo AND pa.faixa_ideal = 'umidadeAr'
+LEFT JOIN Parametro ps ON ps.Fk_Fase_cultivo  = f.id_Fase_cultivo AND ps.faixa_ideal = 'umidadeSolo';
 
 
 -- ---------------------------------------------------------------------
@@ -26,9 +52,10 @@ DROP VIEW IF EXISTS vw_grafico_umidade_solo;
 -- maior id. Assim a view continua rápida com milhares de leituras.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_ultima_leitura AS
-SELECT a.fkEmpresa          AS idEmpresa,
-       a.IdAmbienteCultivo  AS idAmbiente,
-       a.nome               AS camara,
+SELECT cf.idEmpresa,
+       cf.idAmbiente,
+       cf.camara,
+       cf.ambiente,
        s.idSensor,
        s.tipo               AS tipoSensor,
        s.statuss            AS statusSensor,
@@ -38,36 +65,35 @@ SELECT a.fkEmpresa          AS idEmpresa,
        l.umidadeSolo,
        l.dtHora,
        DATE_FORMAT(l.dtHora, '%d/%m %H:%i') AS dataHora
-FROM leitura l
+FROM Leitura l
 JOIN (
     -- id da leitura mais recente de cada sensor
     SELECT l2.fkSensor, MAX(l2.id_leitura) AS idLeitura
-    FROM leitura l2
+    FROM Leitura l2
     JOIN (
         -- data da leitura mais recente de cada sensor
         SELECT fkSensor, MAX(dtHora) AS maiorData
-        FROM leitura
+        FROM Leitura
         GROUP BY fkSensor
     ) recente ON recente.fkSensor = l2.fkSensor
              AND recente.maiorData = l2.dtHora
     GROUP BY l2.fkSensor
-) ultima               ON ultima.fkSensor     = l.fkSensor
-                      AND ultima.idLeitura    = l.id_leitura
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo;
+) ultima                ON ultima.fkSensor  = l.fkSensor
+                       AND ultima.idLeitura = l.id_leitura
+JOIN Sensor s           ON s.idSensor       = l.fkSensor
+JOIN vw_camara_faixas cf ON cf.idAmbiente   = s.fk_camaras;
 
 
 -- ---------------------------------------------------------------------
 -- 2) HISTÓRICO DE LEITURAS (gráficos de linha do Chart.js)
 -- Todas as leituras com a câmara, a hora já formatada e a fase/faixa ideal
--- do lote que estava ativo na hora da leitura (tela de Histórico).
+-- atual da câmara (tela de Histórico).
 -- A rota pega as mais recentes com ORDER BY dtHora DESC LIMIT n.
--- LEFT JOIN para a leitura aparecer mesmo sem lote ou sem faixa cadastrada.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_historico_leituras AS
-SELECT a.fkEmpresa          AS idEmpresa,
-       a.IdAmbienteCultivo  AS idAmbiente,
-       a.nome               AS camara,
+SELECT cf.idEmpresa,
+       cf.idAmbiente,
+       cf.camara,
        s.idSensor,
        l.id_leitura         AS idLeitura,
        l.Temperatura        AS temperatura,
@@ -76,22 +102,16 @@ SELECT a.fkEmpresa          AS idEmpresa,
        l.dtHora,
        DATE_FORMAT(l.dtHora, '%H:%i:%s') AS hora,
        DATE_FORMAT(l.dtHora, '%d/%m/%Y') AS data,
-       lo.fase_atual        AS fase,
-       pt.valor_min         AS temperaturaMin,
-       pt.valor_max         AS temperaturaMax,
-       pa.valor_min         AS umidadeArMin,
-       pa.valor_max         AS umidadeArMax,
-       ps.valor_min         AS umidadeSoloMin,
-       ps.valor_max         AS umidadeSoloMax
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-LEFT JOIN lote lo      ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-LEFT JOIN Parametro pt ON pt.fkEmpresa = a.fkEmpresa AND pt.fase = lo.fase_atual AND pt.faixa_ideal = 'temperatura'
-LEFT JOIN Parametro pa ON pa.fkEmpresa = a.fkEmpresa AND pa.fase = lo.fase_atual AND pa.faixa_ideal = 'umidadeAr'
-LEFT JOIN Parametro ps ON ps.fkEmpresa = a.fkEmpresa AND ps.fase = lo.fase_atual AND ps.faixa_ideal = 'umidadeSolo';
+       cf.fase,
+       cf.temperaturaMin,
+       cf.temperaturaMax,
+       cf.umidadeArMin,
+       cf.umidadeArMax,
+       cf.umidadeSoloMin,
+       cf.umidadeSoloMax
+FROM Leitura l
+JOIN Sensor s            ON s.idSensor     = l.fkSensor
+JOIN vw_camara_faixas cf ON cf.idAmbiente  = s.fk_camaras;
 
 
 -- ---------------------------------------------------------------------
@@ -99,121 +119,99 @@ LEFT JOIN Parametro ps ON ps.fkEmpresa = a.fkEmpresa AND ps.fase = lo.fase_atual
 -- Uma linha por câmara e por dia. AVG, MIN e MAX ignoram os NULL.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_resumo_diario AS
-SELECT a.fkEmpresa                         AS idEmpresa,
-       a.IdAmbienteCultivo                 AS idAmbiente,
-       a.nome                              AS camara,
-       DATE(l.dtHora)                      AS dia,
-       DATE_FORMAT(MIN(l.dtHora), '%d/%m') AS diaFormatado,
-       ROUND(AVG(l.Temperatura), 1)        AS temperaturaMedia,
-       MIN(l.Temperatura)                  AS temperaturaMin,
-       MAX(l.Temperatura)                  AS temperaturaMax,
-       ROUND(AVG(l.umidadeAr), 1)          AS umidadeArMedia,
-       MIN(l.umidadeAr)                    AS umidadeArMin,
-       MAX(l.umidadeAr)                    AS umidadeArMax,
-       ROUND(AVG(l.umidadeSolo), 1)        AS umidadeSoloMedia,
-       MIN(l.umidadeSolo)                  AS umidadeSoloMin,
-       MAX(l.umidadeSolo)                  AS umidadeSoloMax,
-       COUNT(*)                            AS qtdLeituras
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-GROUP BY a.fkEmpresa, a.IdAmbienteCultivo, a.nome, DATE(l.dtHora);
+SELECT a.fk_Empresa                                AS idEmpresa,
+       c.idCamara                                  AS idAmbiente,
+       CONCAT('Câmara ', LPAD(c.idCamara, 2, '0')) COLLATE utf8mb4_0900_ai_ci AS camara,
+       DATE(l.dtHora)                              AS dia,
+       DATE_FORMAT(MIN(l.dtHora), '%d/%m')         AS diaFormatado,
+       ROUND(AVG(l.Temperatura), 1)                AS temperaturaMedia,
+       MIN(l.Temperatura)                          AS temperaturaMin,
+       MAX(l.Temperatura)                          AS temperaturaMax,
+       ROUND(AVG(l.umidadeAr), 1)                  AS umidadeArMedia,
+       MIN(l.umidadeAr)                            AS umidadeArMin,
+       MAX(l.umidadeAr)                            AS umidadeArMax,
+       ROUND(AVG(l.umidadeSolo), 1)                AS umidadeSoloMedia,
+       MIN(l.umidadeSolo)                          AS umidadeSoloMin,
+       MAX(l.umidadeSolo)                          AS umidadeSoloMax,
+       COUNT(*)                                    AS qtdLeituras
+FROM Leitura l
+JOIN Sensor s          ON s.idSensor          = l.fkSensor
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+GROUP BY a.fk_Empresa, c.idCamara, DATE(l.dtHora);
 
 
 -- ---------------------------------------------------------------------
 -- 4) LEITURAS FORA DA FAIXA IDEAL (alertas)
--- A fase vem do lote que estava ativo na hora da leitura, e a faixa vem
--- da tabela Parametro (empresa + fase + variável).
+-- A faixa vem da tabela Parametro, pela fase atual da câmara.
 -- Filtra pela coluna preenchida, e não pelo tipo do sensor, porque o
 -- sensor do Arduino é do tipo 'DHT11/Capacitivo - Substrato'.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_leituras_fora_faixa AS
-SELECT a.fkEmpresa AS idEmpresa, a.IdAmbienteCultivo AS idAmbiente, a.nome AS camara,
-       lo.fase_atual AS fase, 'temperatura' AS variavel,
-       l.Temperatura AS valorLido, p.valor_min AS valorMin, p.valor_max AS valorMax,
-       IF(l.Temperatura < p.valor_min, 'abaixo', 'acima') AS situacao,
+SELECT cf.idEmpresa, cf.idAmbiente, cf.camara,
+       cf.fase, 'temperatura' AS variavel,
+       l.Temperatura AS valorLido, cf.temperaturaMin AS valorMin, cf.temperaturaMax AS valorMax,
+       IF(l.Temperatura < cf.temperaturaMin, 'abaixo', 'acima') AS situacao,
        l.id_leitura AS idLeitura, l.dtHora, DATE_FORMAT(l.dtHora, '%d/%m %H:%i') AS dataHora
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa   = a.fkEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'temperatura'
+FROM Leitura l
+JOIN Sensor s            ON s.idSensor    = l.fkSensor
+JOIN vw_camara_faixas cf ON cf.idAmbiente = s.fk_camaras
 WHERE l.Temperatura IS NOT NULL
-  AND (l.Temperatura < p.valor_min OR l.Temperatura > p.valor_max)
+  AND (l.Temperatura < cf.temperaturaMin OR l.Temperatura > cf.temperaturaMax)
 
 UNION ALL
 
-SELECT a.fkEmpresa, a.IdAmbienteCultivo, a.nome,
-       lo.fase_atual, 'umidadeAr',
-       l.umidadeAr, p.valor_min, p.valor_max,
-       IF(l.umidadeAr < p.valor_min, 'abaixo', 'acima'),
+SELECT cf.idEmpresa, cf.idAmbiente, cf.camara,
+       cf.fase, 'umidadeAr',
+       l.umidadeAr, cf.umidadeArMin, cf.umidadeArMax,
+       IF(l.umidadeAr < cf.umidadeArMin, 'abaixo', 'acima'),
        l.id_leitura, l.dtHora, DATE_FORMAT(l.dtHora, '%d/%m %H:%i')
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa   = a.fkEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'umidadeAr'
+FROM Leitura l
+JOIN Sensor s            ON s.idSensor    = l.fkSensor
+JOIN vw_camara_faixas cf ON cf.idAmbiente = s.fk_camaras
 WHERE l.umidadeAr IS NOT NULL
-  AND (l.umidadeAr < p.valor_min OR l.umidadeAr > p.valor_max)
+  AND (l.umidadeAr < cf.umidadeArMin OR l.umidadeAr > cf.umidadeArMax)
 
 UNION ALL
 
-SELECT a.fkEmpresa, a.IdAmbienteCultivo, a.nome,
-       lo.fase_atual, 'umidadeSolo',
-       l.umidadeSolo, p.valor_min, p.valor_max,
-       IF(l.umidadeSolo < p.valor_min, 'abaixo', 'acima'),
+SELECT cf.idEmpresa, cf.idAmbiente, cf.camara,
+       cf.fase, 'umidadeSolo',
+       l.umidadeSolo, cf.umidadeSoloMin, cf.umidadeSoloMax,
+       IF(l.umidadeSolo < cf.umidadeSoloMin, 'abaixo', 'acima'),
        l.id_leitura, l.dtHora, DATE_FORMAT(l.dtHora, '%d/%m %H:%i')
-FROM leitura l
-JOIN sensor s          ON s.idSensor          = l.fkSensor
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-JOIN lote lo           ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND l.dtHora >= lo.dt_inicio
-                      AND (lo.dt_final IS NULL OR l.dtHora <= lo.dt_final)
-JOIN Parametro p       ON p.fkEmpresa   = a.fkEmpresa
-                      AND p.fase        = lo.fase_atual
-                      AND p.faixa_ideal = 'umidadeSolo'
+FROM Leitura l
+JOIN Sensor s            ON s.idSensor    = l.fkSensor
+JOIN vw_camara_faixas cf ON cf.idAmbiente = s.fk_camaras
 WHERE l.umidadeSolo IS NOT NULL
-  AND (l.umidadeSolo < p.valor_min OR l.umidadeSolo > p.valor_max);
+  AND (l.umidadeSolo < cf.umidadeSoloMin OR l.umidadeSolo > cf.umidadeSoloMax);
 
 
 -- ---------------------------------------------------------------------
 -- 5) CÂMARAS DA EMPRESA (tabela de câmaras, faixas ideais e KPI de sensores)
--- Uma linha por câmara: fase do lote em andamento, faixa ideal de cada
--- variável (tabela Parametro), sensores ativos e a data da última leitura.
--- LEFT JOIN para a câmara aparecer mesmo sem lote, sem faixa ou sem sensor.
+-- Uma linha por câmara: fase atual, faixa ideal de cada variável,
+-- sensores ativos e a data da última leitura.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_camaras_dashboard AS
-SELECT a.fkEmpresa          AS idEmpresa,
-       a.IdAmbienteCultivo  AS idAmbiente,
-       a.nome               AS camara,
-       lo.fase_atual        AS fase,
-       pt.valor_min         AS temperaturaMin,
-       pt.valor_max         AS temperaturaMax,
-       pa.valor_min         AS umidadeArMin,
-       pa.valor_max         AS umidadeArMax,
-       ps.valor_min         AS umidadeSoloMin,
-       ps.valor_max         AS umidadeSoloMax,
-       (SELECT COUNT(*) FROM sensor s
-         WHERE s.fkAmbienteCultivo = a.IdAmbienteCultivo AND s.statuss = 'Ativo') AS sensoresAtivos,
-       (SELECT COUNT(*) FROM sensor s
-         WHERE s.fkAmbienteCultivo = a.IdAmbienteCultivo)                         AS sensoresTotal,
-       (SELECT MAX(l.dtHora) FROM leitura l
-          JOIN sensor s ON s.idSensor = l.fkSensor
-         WHERE s.fkAmbienteCultivo = a.IdAmbienteCultivo)                         AS ultimaLeitura
-FROM ambienteCultivo a
-LEFT JOIN lote lo      ON lo.fkAmbienteCultivo = a.IdAmbienteCultivo
-                      AND lo.dt_final IS NULL
-LEFT JOIN Parametro pt ON pt.fkEmpresa = a.fkEmpresa AND pt.fase = lo.fase_atual AND pt.faixa_ideal = 'temperatura'
-LEFT JOIN Parametro pa ON pa.fkEmpresa = a.fkEmpresa AND pa.fase = lo.fase_atual AND pa.faixa_ideal = 'umidadeAr'
-LEFT JOIN Parametro ps ON ps.fkEmpresa = a.fkEmpresa AND ps.fase = lo.fase_atual AND ps.faixa_ideal = 'umidadeSolo';
+SELECT cf.idEmpresa,
+       cf.idAmbiente,
+       cf.camara,
+       cf.ambiente,
+       cf.fase,
+       cf.temperaturaMin,
+       cf.temperaturaMax,
+       cf.umidadeArMin,
+       cf.umidadeArMax,
+       cf.umidadeSoloMin,
+       cf.umidadeSoloMax,
+       (SELECT COUNT(*) FROM Sensor s
+         WHERE s.fk_camaras = cf.idAmbiente AND s.statuss = 'Ativo') AS sensoresAtivos,
+       (SELECT COUNT(*) FROM Sensor s
+         WHERE s.fk_camaras = cf.idAmbiente)                         AS sensoresTotal,
+       (SELECT MAX(l.dtHora) FROM Leitura l
+          JOIN Sensor s ON s.idSensor = l.fkSensor
+         WHERE s.fk_camaras = cf.idAmbiente)                         AS ultimaLeitura
+FROM vw_camara_faixas cf
+WHERE cf.dt_final IS NULL;   -- só câmaras em produção
 
 
 -- ---------------------------------------------------------------------
@@ -246,25 +244,26 @@ GROUP BY idEmpresa, idAmbiente, camara, variavel;
 -- LEFT JOIN para o sensor que nunca enviou leitura aparecer (ultimaLeitura NULL).
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_sensores_status AS
-SELECT a.fkEmpresa                                   AS idEmpresa,
-       a.IdAmbienteCultivo                           AS idAmbiente,
-       a.nome                                        AS camara,
+SELECT a.fk_Empresa                                  AS idEmpresa,
+       c.idCamara                                    AS idAmbiente,
+       CONCAT('Câmara ', LPAD(c.idCamara, 2, '0')) COLLATE utf8mb4_0900_ai_ci   AS camara,
        s.idSensor,
        s.tipo                                        AS tipoSensor,
        s.statuss                                     AS statusSensor,
        MAX(l.dtHora)                                 AS ultimaLeitura,
        DATE_FORMAT(MAX(l.dtHora), '%d/%m %H:%i')     AS ultimaLeituraFormatada,
        TIMESTAMPDIFF(MINUTE, MAX(l.dtHora), NOW())   AS minutosSemLeitura
-FROM sensor s
-JOIN ambienteCultivo a ON a.IdAmbienteCultivo = s.fkAmbienteCultivo
-LEFT JOIN leitura l    ON l.fkSensor = s.idSensor
-GROUP BY a.fkEmpresa, a.IdAmbienteCultivo, a.nome, s.idSensor, s.tipo, s.statuss;
+FROM Sensor s
+JOIN camaras c         ON c.idCamara          = s.fk_camaras
+JOIN AmbienteCultivo a ON a.IdAmbienteCultivo = c.fkAmbienteCultivo
+LEFT JOIN Leitura l    ON l.fkSensor          = s.idSensor
+GROUP BY a.fk_Empresa, c.idCamara, s.idSensor, s.tipo, s.statuss;
 
 
-SELECT * FROM vw_alertas_resumo      WHERE idEmpresa = 1;
-SELECT * FROM vw_sensores_status     WHERE idEmpresa = 1;
 SELECT * FROM vw_camaras_dashboard   WHERE idEmpresa = 1;
 SELECT * FROM vw_ultima_leitura      WHERE idEmpresa = 1;
+SELECT * FROM vw_alertas_resumo      WHERE idEmpresa = 1;
+SELECT * FROM vw_sensores_status     WHERE idEmpresa = 1;
 SELECT * FROM vw_historico_leituras  WHERE idEmpresa = 1 AND idAmbiente = 1 ORDER BY dtHora DESC, idLeitura DESC LIMIT 24;
 SELECT * FROM vw_resumo_diario       WHERE idEmpresa = 1 ORDER BY dia DESC;
 SELECT * FROM vw_leituras_fora_faixa WHERE idEmpresa = 1 ORDER BY dtHora DESC;
