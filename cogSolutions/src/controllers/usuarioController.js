@@ -63,7 +63,7 @@ async function cadastrar(req, res) {
 
             // 3) Cria o usuário e depois o login ligado a ele
             var novoUsuario = await usuarioModel.cadastrarUsuario(nome.trim(), empresas[0].idEmpresa);
-            await usuarioModel.cadastrarLogin(nome.trim(), email, senha, novoUsuario.insertId);
+            await usuarioModel.cadastrarLogin(email, senha, novoUsuario.insertId);
 
             res.status(201).json({ mensagem: "Conta criada com sucesso!" });
         } catch (erro) {
