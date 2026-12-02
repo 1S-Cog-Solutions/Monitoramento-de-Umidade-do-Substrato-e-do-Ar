@@ -1,3 +1,6 @@
+// carrega as credenciais do banco do arquivo .env desta pasta (veja o .env.example)
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+
 // importa os bibliotecas necessários
 const serialport = require('serialport');
 const express = require('express');
@@ -19,14 +22,14 @@ const serial = async (
 
 ) => {
 
-    //   conexão vm: 
-       let poolBancoDados = mysql.createPool(
+    // conexão com o banco da Máquina 1 (os dados vêm do arquivo .env)
+    let poolBancoDados = mysql.createPool(
         {
-            host: '10.40.148.73',
-            user: 'cogSolutions',
-            password: 'Paris#2026',
-            database: 'cog_solutions',
-            port: 3307
+            host: process.env.DB_HOST,
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            database: process.env.DB_DATABASE,
+            port: process.env.DB_PORT
         }
     ).promise();
     
@@ -78,11 +81,11 @@ const serial = async (
         // insere os dados no banco de dados (se habilitado)
         if (HABILITAR_OPERACAO_INSERIR) {
 
-            // este insert irá inserir os dados na tabela "leitura"
+            // este insert irá inserir os dados na tabela "Leitura"
             // se o banco estiver fora do ar, só avisa e continua lendo o arduino
             try {
                 await poolBancoDados.execute(
-                    'INSERT INTO leitura (  umidadeAr, umidadeSolo, temperatura, fkSensor ) VALUES (?, ?, ?, ?)',
+                    'INSERT INTO Leitura (umidadeAr, umidadeSolo, Temperatura, fkSensor) VALUES (?, ?, ?, ?)',
                     [ sensorUmidadeAr, sensorUmidadeSolo, sensorTemperatura, 1 ]
                 );
                 console.log("valores inseridos no banco: ", sensorUmidadeAr + ", " + sensorUmidadeSolo + ", " + sensorTemperatura );
