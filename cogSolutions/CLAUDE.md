@@ -52,6 +52,7 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `/medidas/camaras/:idEmpresa`, `ultima-leitura/:idEmpresa`, `alertas/:idEmpresa` (50 mais recentes), `alertas-resumo/:idEmpresa`, `sensores/:idEmpresa`
 - `/medidas/grafico-temperatura|grafico-umidade-ar|grafico-umidade-solo/:idEmpresa/:idAmbiente` (últimas 24 leituras, da mais antiga para a mais nova, com `hora` e `valor`)
 - `/medidas/historico/:idEmpresa/:idAmbiente/:dias` (100 leituras mais recentes; `dias = 0` sem filtro de data) e `resumo-diario/:idEmpresa/:idAmbiente/:dias`
+- `GET /gerenciamento/usuarios/:idAdmin`, `PUT /gerenciamento/promover/:idAdmin/:idUsuario`, `DELETE /gerenciamento/deletar/:idAdmin/:idUsuario`: o controller confere no banco se `idAdmin` tem `admin = 1` (senão 403) e se o alvo é da mesma empresa (senão 404). Promover põe `admin = 1` e `fk_supervisor = idAdmin`. Deletar passa os subordinados do alvo para o admin, apaga o `Login` e depois o `Usuario`; ninguém deleta a própria conta.
 - Respostas: 200 com lista, 204 sem dados, 500 com a mensagem do MySQL. Valores DECIMAL chegam como texto (use `Number()`).
 - Quebradas (template AquaTech): `/avisos/*`, `/aquarios/*`, `/empresas/*`, `/medidas/ultimas/:id`, `/medidas/tempo-real/:id`.
 
@@ -69,8 +70,9 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Não há tabela de alertas: cada alerta é câmara + variável fora da faixa nas últimas 24 h, "Ativo" enquanto a leitura atual está fora e "Resolvido" sozinho quando volta; mais alerta de sensor ativo sem leitura há mais de 5 min. Atualiza a cada 10 s.
 - `js/dashboard.js` não é usado por nenhuma página (era o histórico simulado).
 - `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`).
+- `dashboard/gerenciamento.html`: `dashboard.css` + `gerenciamento.css` + `gerenciamento.js`. Só para admin (`ADMIN_USUARIO == 1`; quem não é volta para a dashboard). Lista os usuários da empresa com perfil e supervisor e tem os botões "Promover a admin" e "Deletar". O link "Gerenciamento" da sidebar começa com `display: none` e o `validarSessao()` mostra o link para admins (`usuarioEhAdmin()` no `sessao.js`).
 - Todas as páginas logadas: `sessao.js` (`validarSessao`/`limparSessao`) e `projecao.js` (zoom para TV/telão, base 1366×768; usa `--vh` no lugar de `100vh`).
-- A sidebar (menu, "Logado como", "Sistema online") é copiada em cada HTML: mudou numa página, mude nas quatro. O CSS dela existe em dois lugares: `visao-geral.css` (dashboard) e `dashboard.css` (demais).
+- A sidebar (menu, "Logado como", "Sistema online") é copiada em cada HTML: mudou numa página, mude nas cinco. O CSS dela existe em dois lugares: `visao-geral.css` (dashboard) e `dashboard.css` (demais).
 - Visual: fontes Barlow Condensed (títulos) e Manrope (texto); laranja `#e8622c`, sidebar `#1c1c1c`, verde `#2e8b5c`, vermelho `#d83939`. Variáveis em `:root` de cada CSS.
 
 ## Aquisição (site/dat-acqu-ino)
