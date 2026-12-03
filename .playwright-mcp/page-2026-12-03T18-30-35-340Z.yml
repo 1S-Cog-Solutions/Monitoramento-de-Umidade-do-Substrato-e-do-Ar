@@ -1,0 +1,25 @@
+- generic [ref=f2e2]:
+  - link [ref=f2e4] [cursor=pointer]:
+    - /url: index.html
+    - img "Cog Solutions" [ref=f2e5]
+  - generic [ref=f2e6]:
+    - generic [ref=f2e7]:
+      - heading "Seja bem vindo de volta!" [level=1] [ref=f2e8]
+      - paragraph [ref=f2e9]: Preencha os dados abaixo para iniciar sua jornada.
+    - generic [ref=f2e10]:
+      - generic [ref=f2e11]: E-MAIL
+      - textbox "E-MAIL" [ref=f2e12]:
+        - /placeholder: E-mail
+    - generic [ref=f2e13]:
+      - generic [ref=f2e14]: SENHA
+      - textbox "SENHA" [ref=f2e15]:
+        - /placeholder: Senha
+    - paragraph [ref=f2e16]:
+      - text: Já tem a chave da sua empresa?
+      - link "Crie sua conta" [ref=f2e17] [cursor=pointer]:
+        - /url: cadastro.html
+    - button "Entrar" [ref=f2e18]
+    - paragraph [ref=f2e19]:
+      - text: Problemas para acessar?
+      - link "Fale com o suporte" [ref=f2e20] [cursor=pointer]:
+        - /url: https://cog-solutions.atlassian.net/servicedesk/customer/portal/1
