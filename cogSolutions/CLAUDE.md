@@ -45,7 +45,7 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Fluxo: `public/*.html` (fetch) → `src/routes` → `src/controllers` → `src/models` → `src/database/config.js` (credenciais do `.env`). O `app.js` registra as rotas.
 - Rodar o site: escolher o ambiente no topo do `app.js`, preencher `.env.dev`, `npm i`, `npm start` (ou `npm run dev` com nodemon).
 - Rodar a aquisição: `cd site/dat-acqu-ino`, `npm i`, `npm start` (porta 3300, Arduino no USB).
-- O template é do AquaTech: aquario, aviso, medida e empresa (minúsculo) não existem neste banco e precisam ser adaptados ou removidos.
+- O template era do AquaTech; os arquivos de aquario, aviso e empresa (e as rotas antigas de medida) foram removidos. Sobraram só `usuario` e `medida`.
 
 ## Rotas que funcionam
 - `/usuarios/cadastrar`, `/usuarios/autenticar`
@@ -54,7 +54,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `/medidas/historico/:idEmpresa/:idAmbiente/:dias` (100 leituras mais recentes; `dias = 0` sem filtro de data) e `resumo-diario/:idEmpresa/:idAmbiente/:dias`
 - `GET /gerenciamento/usuarios/:idAdmin`, `PUT /gerenciamento/promover/:idAdmin/:idUsuario`, `DELETE /gerenciamento/deletar/:idAdmin/:idUsuario`: o controller confere no banco se `idAdmin` tem `admin = 1` (senão 403) e se o alvo é da mesma empresa (senão 404). Promover põe `admin = 1` e `fk_supervisor = idAdmin`. Deletar passa os subordinados do alvo para o admin, apaga o `Login` e depois o `Usuario`; ninguém deleta a própria conta.
 - Respostas: 200 com lista, 204 sem dados, 500 com a mensagem do MySQL. Valores DECIMAL chegam como texto (use `Number()`).
-- Quebradas (template AquaTech): `/avisos/*`, `/aquarios/*`, `/empresas/*`, `/medidas/ultimas/:id`, `/medidas/tempo-real/:id`.
 
 ## Login e sessão
 - Cadastro (`POST /usuarios/cadastrar`): nome, e-mail, senha e chave da empresa (`chaveAcesso`). Cria `Usuario` (admin = 0) e depois `login`.
@@ -68,7 +67,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `dashboard/dashboard.html`: `visao-geral.css` + `visao-geral.js`. Câmaras, faixas, cards, gráficos, KPIs e alertas recentes; atualiza a cada 5 s. Câmara crítica quando o desvio passa de metade da largura da faixa.
 - `dashboard/historico.html`: `dashboard.css` + `historico.css` + `historico.js`. Gráficos (últimas 24 leituras, ou média por dia em 7/30 dias), tabela, filtros de câmara e tipo, Exportar CSV; atualiza a cada 10 s.
 - `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Não há tabela de alertas: cada alerta é câmara + variável fora da faixa nas últimas 24 h, "Ativo" enquanto a leitura atual está fora e "Resolvido" sozinho quando volta; mais alerta de sensor ativo sem leitura há mais de 5 min. Atualiza a cada 10 s.
-- `js/dashboard.js` não é usado por nenhuma página (era o histórico simulado).
 - `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`).
 - `dashboard/gerenciamento.html`: `dashboard.css` + `gerenciamento.css` + `gerenciamento.js`. Só para admin (`ADMIN_USUARIO == 1`; quem não é volta para a dashboard). Lista os usuários da empresa com perfil e supervisor e tem os botões "Promover a admin" e "Deletar". O link "Gerenciamento" da sidebar começa com `display: none` e o `validarSessao()` mostra o link para admins (`usuarioEhAdmin()` no `sessao.js`).
 - Todas as páginas logadas: `sessao.js` (`validarSessao`/`limparSessao`) e `projecao.js` (zoom para TV/telão, base 1366×768; usa `--vh` no lugar de `100vh`).
@@ -84,6 +82,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - O front mostra a fase `'Casing'` do banco como "Indução" (função `nomeFase` nos JS das telas).
 - O `main.js` da aquisição grava sempre `fkSensor = 1` e lê o substrato com `parseInt` (perde a casa decimal).
 - Sensores 2 a 5 dos dados de teste estão "Ativo" sem Arduino: aparecem como alerta de sensor sem leitura.
-- Senhas em texto puro; só `usuarioModel.js` usa `?`; os outros models montam SQL por concatenação.
+- Senhas em texto puro.
 - `config.js` abre uma conexão por query e faz `console.log` de todo resultado.
-- Pastas fora de `cogSolutions/` (`/public`, `Entregável - Grupo`) e `cogSolutions/ChartJs/` são cópias antigas ou testes; o código ativo está em `cogSolutions/`.
+- `.env` e `.env.dev` (com a senha do banco) ainda estão versionados; o `.gitignore` da raiz só impede novos.

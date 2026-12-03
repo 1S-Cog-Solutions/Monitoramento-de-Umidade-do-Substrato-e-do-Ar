@@ -1,0 +1,14 @@
+# Dependências (cada um roda "npm i" na sua máquina)
+node_modules/
+
+# Credenciais: nunca subir senhas para o GitHub
+.env
+.env.*
+!.env.example
+
+# Backups automáticos do MySQL Workbench
+*.mwb.bak
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db
