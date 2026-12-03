@@ -1,0 +1,174 @@
+/* Estilos exclusivos da página de Gerenciamento.
+   O menu lateral, as variáveis (:root) e os .kpi-card vêm do dashboard.css. */
+
+/* ---------- TOPO ---------- */
+
+.gerenciamento-topo {
+    margin-bottom: 24px;
+}
+
+.gerenciamento-topo h1 {
+    margin-bottom: 6px;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.gerenciamento-topo p {
+    font-size: 14px;
+    color: var(--texto-suave);
+}
+
+
+/* ---------- RESUMO ---------- */
+
+.kpis-gerenciamento {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+
+/* ---------- MENSAGEM (sucesso / erro) ---------- */
+
+.mensagem-gerenciamento {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.mensagem-gerenciamento.sucesso {
+    background: rgba(46, 139, 92, 0.12);
+    color: var(--verde);
+}
+
+.mensagem-gerenciamento.erro {
+    background: rgba(216, 57, 57, 0.12);
+    color: var(--vermelho);
+}
+
+
+/* ---------- TABELA DE USUÁRIOS ---------- */
+
+.painel-usuarios {
+    overflow-x: auto;
+    background: var(--card);
+    border: 1px solid var(--card-borda);
+    border-radius: 12px;
+}
+
+.tabela-usuarios {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.tabela-usuarios th {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--card-borda);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    text-align: left;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+}
+
+.tabela-usuarios td {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--card-borda);
+    vertical-align: middle;
+}
+
+.tabela-usuarios tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tabela-usuarios .col-acoes {
+    text-align: right;
+}
+
+.tabela-usuarios .email {
+    font-family: var(--mono);
+    color: var(--texto-suave);
+}
+
+.voce {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--texto-suave);
+}
+
+/* etiqueta do perfil */
+.perfil {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.perfil.admin {
+    background: var(--laranja-fundo);
+    color: var(--laranja);
+}
+
+.perfil.comum {
+    background: #ececec;
+    color: var(--texto-suave);
+}
+
+.acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.btn-promover,
+.btn-deletar {
+    padding: 8px 12px;
+    border: 1px solid var(--card-borda);
+    border-radius: 8px;
+    background: var(--card);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.btn-promover {
+    color: var(--texto);
+}
+
+.btn-promover:hover {
+    border-color: var(--laranja);
+    background: var(--laranja-fundo);
+}
+
+.btn-deletar {
+    color: var(--vermelho);
+}
+
+.btn-deletar:hover {
+    border-color: var(--vermelho);
+    background: rgba(216, 57, 57, 0.08);
+}
+
+.btn-promover:disabled,
+.btn-deletar:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.sem-usuarios {
+    padding: 24px;
+    text-align: center;
+    color: var(--texto-suave);
+}
+
+
+@media (max-width: 1100px) {
+    .kpis-gerenciamento {
+        grid-template-columns: 1fr;
+    }
+}

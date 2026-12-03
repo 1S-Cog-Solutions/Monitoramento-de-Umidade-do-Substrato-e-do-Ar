@@ -203,25 +203,24 @@ INSERT INTO Empresa (Empresa_nome, cnpj, chaveAcesso) VALUES
 INSERT INTO Usuario (nome, fk_Empresa, fk_supervisor, admin) VALUES
 ('Ana Lima',       1, NULL, 1),   -- id 1 (gestora)
 ('Diego Rocha',    1, 1,    1),   -- id 2 (gestor), supervisor: Ana
-('Fábio Teixeira', 1, 1,    1),   -- id 3 (gestor), supervisor: Ana
-('Helena Duarte',  NULL, NULL, NULL); -- id 4 (sem empresa e sem login)
+('Fábio Teixeira', 1, 1,    1);   -- id 3 (gestor), supervisor: Ana
 
 INSERT INTO Usuario (nome, fk_Empresa, fk_supervisor, admin) VALUES
-('Bruno Costa',    1, 1, 0),      -- id 5, supervisor: Ana
-('Elisa Prado',    1, 2, 0),      -- id 6, supervisor: Diego
-('Gustavo Alves',  1, 3, 0),      -- id 7, supervisor: Fábio
-('Carla Mendes',   1, 2, 0);      -- id 8, supervisor: Diego
+('Bruno Costa',    1, 1, 0),      -- id 4, supervisor: Ana
+('Elisa Prado',    1, 2, 0),      -- id 5, supervisor: Diego
+('Gustavo Alves',  1, 3, 0),      -- id 6, supervisor: Fábio
+('Carla Mendes',   1, 2, 0);      -- id 7, supervisor: Diego
 
 
--- A Helena (id 4) fica sem login de propósito
+
 INSERT INTO Login (email, senha, fk_Usuario) VALUES
-('ana@cogumaster.com.br',         'Teste@123', 1),
-('diego@estufascogumelos.com.br', 'Teste@123', 2),
-('fabio@parisbrasil.com.br',      'Teste@123', 3),
-('bruno@cogumaster.com.br',       'Teste@123', 5),
-('elisa@estufascogumelos.com.br', 'Teste@123', 6),
-('gustavo@parisbrasil.com.br',    'Teste@123', 7),
-('carla@cogumaster.com.br',       'Teste@123', 8);
+('ana@cogumaster.com.br',   'Teste@123', 1),
+('diego@cogumaster.com.br', 'Teste@123', 2),
+('fabio@cogumaster.com.br', 'Teste@123', 3),
+('bruno@cogumaster.com.br', 'Teste@123', 4),
+('elisa@cogumaster.com.br', 'Teste@123', 5),
+('gustavo@cogumaster.com.br', 'Teste@123', 6),
+('carla@cogumaster.com.br', 'Teste@123', 7);
 
 
 INSERT INTO AmbienteCultivo (nome, capacidade_sacos, fk_Empresa) VALUES
