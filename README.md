@@ -116,6 +116,14 @@ erDiagram
 
 As telas não leem as tabelas direto: consultam **views** (`vw_camaras_dashboard`, `vw_historico_leituras`, `vw_alertas_resumo`, `vw_sensores_status`…), todas filtradas por empresa e câmara.
 
+<details>
+<summary><b>🧩 Ver a modelagem completa (MySQL Workbench)</b></summary>
+<br>
+
+![Modelagem do banco de dados](cogSolutions/src/database/modelagem.png)
+
+</details>
+
 <br>
 
 ## 🚀 Como rodar

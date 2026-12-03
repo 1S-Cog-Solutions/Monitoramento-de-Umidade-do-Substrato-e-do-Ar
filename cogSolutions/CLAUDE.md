@@ -66,7 +66,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `dashboard/dashboard.html`: `visao-geral.css` + `visao-geral.js`. Câmaras, faixas, cards, gráficos, KPIs e alertas recentes; atualiza a cada 5 s. Câmara crítica quando o desvio passa de metade da largura da faixa.
 - `dashboard/historico.html`: `dashboard.css` + `historico.css` + `historico.js`. Gráficos (últimas 24 leituras, ou média por dia em 7/30 dias), tabela, filtros de câmara e tipo, Exportar CSV; atualiza a cada 10 s.
 - `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Não há tabela de alertas: cada alerta é câmara + variável fora da faixa nas últimas 24 h, "Ativo" enquanto a leitura atual está fora e "Resolvido" sozinho quando volta; mais alerta de sensor ativo sem leitura há mais de 5 min. Atualiza a cada 10 s.
-- `js/dashboard.js` não é usado por nenhuma página (era o histórico simulado).
 - `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`).
 - Todas as páginas logadas: `sessao.js` (`validarSessao`/`limparSessao`) e `projecao.js` (zoom para TV/telão, base 1366×768; usa `--vh` no lugar de `100vh`).
 - A sidebar (menu, "Logado como", "Sistema online") é copiada em cada HTML: mudou numa página, mude nas quatro. O CSS dela existe em dois lugares: `visao-geral.css` (dashboard) e `dashboard.css` (demais).
@@ -83,4 +82,4 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Sensores 2 a 5 dos dados de teste estão "Ativo" sem Arduino: aparecem como alerta de sensor sem leitura.
 - Senhas em texto puro.
 - `config.js` abre uma conexão por query e faz `console.log` de todo resultado.
-- Pastas fora de `cogSolutions/` (`/public`, `Entregável - Grupo`) e `cogSolutions/ChartJs/` são cópias antigas ou testes; o código ativo está em `cogSolutions/`.
+- `.env` e `.env.dev` (com a senha do banco) ainda estão versionados; o `.gitignore` da raiz só impede novos.
