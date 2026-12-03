@@ -45,7 +45,7 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Fluxo: `public/*.html` (fetch) → `src/routes` → `src/controllers` → `src/models` → `src/database/config.js` (credenciais do `.env`). O `app.js` registra as rotas.
 - Rodar o site: escolher o ambiente no topo do `app.js`, preencher `.env.dev`, `npm i`, `npm start` (ou `npm run dev` com nodemon).
 - Rodar a aquisição: `cd site/dat-acqu-ino`, `npm i`, `npm start` (porta 3300, Arduino no USB).
-- O template é do AquaTech: aquario, aviso, medida e empresa (minúsculo) não existem neste banco e precisam ser adaptados ou removidos.
+- O template era do AquaTech; os arquivos de aquario, aviso e empresa (e as rotas antigas de medida) foram removidos. Sobraram só `usuario` e `medida`.
 
 ## Rotas que funcionam
 - `/usuarios/cadastrar`, `/usuarios/autenticar`
@@ -53,7 +53,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `/medidas/grafico-temperatura|grafico-umidade-ar|grafico-umidade-solo/:idEmpresa/:idAmbiente` (últimas 24 leituras, da mais antiga para a mais nova, com `hora` e `valor`)
 - `/medidas/historico/:idEmpresa/:idAmbiente/:dias` (100 leituras mais recentes; `dias = 0` sem filtro de data) e `resumo-diario/:idEmpresa/:idAmbiente/:dias`
 - Respostas: 200 com lista, 204 sem dados, 500 com a mensagem do MySQL. Valores DECIMAL chegam como texto (use `Number()`).
-- Quebradas (template AquaTech): `/avisos/*`, `/aquarios/*`, `/empresas/*`, `/medidas/ultimas/:id`, `/medidas/tempo-real/:id`.
 
 ## Login e sessão
 - Cadastro (`POST /usuarios/cadastrar`): nome, e-mail, senha e chave da empresa (`chaveAcesso`). Cria `Usuario` (admin = 0) e depois `login`.
@@ -82,6 +81,6 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - O front mostra a fase `'Casing'` do banco como "Indução" (função `nomeFase` nos JS das telas).
 - O `main.js` da aquisição grava sempre `fkSensor = 1` e lê o substrato com `parseInt` (perde a casa decimal).
 - Sensores 2 a 5 dos dados de teste estão "Ativo" sem Arduino: aparecem como alerta de sensor sem leitura.
-- Senhas em texto puro; só `usuarioModel.js` usa `?`; os outros models montam SQL por concatenação.
+- Senhas em texto puro.
 - `config.js` abre uma conexão por query e faz `console.log` de todo resultado.
 - Pastas fora de `cogSolutions/` (`/public`, `Entregável - Grupo`) e `cogSolutions/ChartJs/` são cópias antigas ou testes; o código ativo está em `cogSolutions/`.

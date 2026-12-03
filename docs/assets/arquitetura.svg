@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="228" viewBox="0 0 900 228" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<style>
+.fluxo{stroke-dasharray:6 7;animation:corre 1s linear infinite}
+@keyframes corre{to{stroke-dashoffset:-13}}
+.no{opacity:0;animation:surge .5s ease-out forwards}
+@keyframes surge{to{opacity:1}}
+.dado{animation:anda 3s linear infinite}
+@keyframes anda{0%{transform:translateX(0);opacity:0}5%{opacity:1}95%{opacity:1}100%{transform:translateX(736px);opacity:0}}
+</style>
+<rect width="900" height="228" rx="18" fill="#1c1c1c"/>
+<text x="20" y="34" fill="#ffffff" font-size="17" font-weight="700">Do sensor à tela</text>
+<text x="20" y="54" fill="#8a8a8a" font-size="12">o caminho de cada leitura</text>
+<line class="fluxo" x1="148.0" y1="148.0" x2="159.2" y2="148.0" stroke="#e8622c" stroke-width="2"/>
+<path d="M158.2,143.0 L164.2,148.0 L158.2,153.0" fill="none" stroke="#e8622c" stroke-width="2"/>
+<text x="155.6" y="82" fill="#e8622c" font-size="10.5" font-weight="700" text-anchor="middle">leitura</text>
+<line x1="155.6" y1="86" x2="155.6" y2="142.0" stroke="#444" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="fluxo" x1="295.2" y1="148.0" x2="306.4" y2="148.0" stroke="#e8622c" stroke-width="2"/>
+<path d="M305.4,143.0 L311.4,148.0 L305.4,153.0" fill="none" stroke="#e8622c" stroke-width="2"/>
+<text x="302.8" y="82" fill="#e8622c" font-size="10.5" font-weight="700" text-anchor="middle">ar;solo;temp</text>
+<line x1="302.8" y1="86" x2="302.8" y2="142.0" stroke="#444" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="fluxo" x1="442.4" y1="148.0" x2="453.6" y2="148.0" stroke="#e8622c" stroke-width="2"/>
+<path d="M452.6,143.0 L458.6,148.0 L452.6,153.0" fill="none" stroke="#e8622c" stroke-width="2"/>
+<text x="450.0" y="82" fill="#e8622c" font-size="10.5" font-weight="700" text-anchor="middle">INSERT</text>
+<line x1="450.0" y1="86" x2="450.0" y2="142.0" stroke="#444" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="fluxo" x1="589.6" y1="148.0" x2="600.8" y2="148.0" stroke="#e8622c" stroke-width="2"/>
+<path d="M599.8,143.0 L605.8,148.0 L599.8,153.0" fill="none" stroke="#e8622c" stroke-width="2"/>
+<text x="597.2" y="82" fill="#e8622c" font-size="10.5" font-weight="700" text-anchor="middle">SELECT</text>
+<line x1="597.2" y1="86" x2="597.2" y2="142.0" stroke="#444" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="fluxo" x1="736.8" y1="148.0" x2="748.0" y2="148.0" stroke="#e8622c" stroke-width="2"/>
+<path d="M747.0,143.0 L753.0,148.0 L747.0,153.0" fill="none" stroke="#e8622c" stroke-width="2"/>
+<text x="744.4" y="82" fill="#e8622c" font-size="10.5" font-weight="700" text-anchor="middle">fetch 5 s</text>
+<line x1="744.4" y1="86" x2="744.4" y2="142.0" stroke="#444" stroke-width="1" stroke-dasharray="2 3"/>
+<g class="no" style="animation-delay:0.00s">
+<rect x="20.0" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#e8622c" stroke-width="1.5"/>
+<text x="82.0" y="132" font-size="26" text-anchor="middle">🌡️</text>
+<text x="82.0" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Sensores</text>
+<text x="82.0" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">DHT11 + capacitivo</text>
+</g>
+<g class="no" style="animation-delay:0.18s">
+<rect x="167.2" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#3a3a3a" stroke-width="1.5"/>
+<text x="229.2" y="132" font-size="26" text-anchor="middle">🔌</text>
+<text x="229.2" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Arduino Uno</text>
+<text x="229.2" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">serial 9600 · 2 s</text>
+</g>
+<g class="no" style="animation-delay:0.36s">
+<rect x="314.4" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#3a3a3a" stroke-width="1.5"/>
+<text x="376.4" y="132" font-size="26" text-anchor="middle">📡</text>
+<text x="376.4" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">dat-acqu-ino</text>
+<text x="376.4" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">Node.js · porta 3300</text>
+</g>
+<g class="no" style="animation-delay:0.54s">
+<rect x="461.6" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#3a3a3a" stroke-width="1.5"/>
+<text x="523.6" y="132" font-size="26" text-anchor="middle">🗄️</text>
+<text x="523.6" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">MySQL</text>
+<text x="523.6" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">VM Linux · views</text>
+</g>
+<g class="no" style="animation-delay:0.72s">
+<rect x="608.8" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#3a3a3a" stroke-width="1.5"/>
+<text x="670.8" y="132" font-size="26" text-anchor="middle">⚙️</text>
+<text x="670.8" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">web-data-viz</text>
+<text x="670.8" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">Express · rotas</text>
+</g>
+<g class="no" style="animation-delay:0.90s">
+<rect x="756.0" y="92" width="124" height="112" rx="12" fill="#262626" stroke="#e8622c" stroke-width="1.5"/>
+<text x="818.0" y="132" font-size="26" text-anchor="middle">📊</text>
+<text x="818.0" y="162" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Dashboard</text>
+<text x="818.0" y="182" fill="#8a8a8a" font-size="10.5" text-anchor="middle">Chart.js · alertas</text>
+</g>
+<circle class="dado" cx="82.0" cy="218" r="4" fill="#e8622c"/>
+<line x1="82.0" y1="218" x2="818.0" y2="218" stroke="#333" stroke-width="1" stroke-dasharray="2 4"/>
+</svg>

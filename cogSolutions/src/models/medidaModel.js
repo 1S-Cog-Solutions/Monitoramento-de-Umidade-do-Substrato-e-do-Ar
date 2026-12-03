@@ -1,37 +1,5 @@
 var database = require("../database/config");
 
-function buscarUltimasMedidas(idAquario, limite_linhas) {
-
-    var instrucaoSql = `SELECT 
-                        temperatura,
-                        momento,
-                        DATE_FORMAT(momento,'%H:%i:%s') as momento_grafico
-                    FROM medida
-                    WHERE fk_aquario = ${idAquario}
-                    ORDER BY id DESC LIMIT ${limite_linhas}`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
-}
-
-function buscarMedidasEmTempoReal(idAquario) {
-
-    var instrucaoSql = `SELECT 
-                        temperatura,
-                        DATE_FORMAT(momento,'%H:%i:%s') as momento_grafico, 
-                        fk_aquario 
-                        FROM medida WHERE fk_aquario = ${idAquario} 
-                    ORDER BY id DESC LIMIT 1`;
-
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
-}
-
-// ===== Views da dashboard (src/database/views-dashboard.sql) =====
-// Todas filtram por empresa e câmara, para cada cliente ver só os próprios dados.
-
-// Última leitura de cada sensor da empresa (cards de leitura atual).
-// Vem da mais antiga para a mais nova: o front fica com a última de cada variável por câmara.
 function buscarUltimaLeitura(idEmpresa) {
     var instrucaoSql = `
         SELECT * FROM vw_ultima_leitura
@@ -132,8 +100,6 @@ function buscarAlertas(idEmpresa) {
 }
 
 module.exports = {
-    buscarUltimasMedidas,
-    buscarMedidasEmTempoReal,
     buscarUltimaLeitura,
     buscarGraficoTemperatura,
     buscarGraficoUmidadeAr,

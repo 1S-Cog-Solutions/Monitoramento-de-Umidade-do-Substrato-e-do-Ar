@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<style>
+.linha{stroke-dasharray:400;stroke-dashoffset:400;animation:desenha 2.4s ease-out forwards}
+@keyframes desenha{to{stroke-dashoffset:0}}
+.pulso{animation:pulso 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulso{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.8)}}
+.pisca{animation:pisca 1.2s steps(2,start) infinite}
+@keyframes pisca{to{visibility:hidden}}
+.surge{opacity:0;animation:surge .6s ease-out forwards}
+@keyframes surge{to{opacity:1}}
+</style>
+<rect width="900" height="250" rx="18" fill="#1c1c1c"/>
+<text x="30" y="40" fill="#ffffff" font-size="18" font-weight="700">Câmara 02 · Frutificação</text>
+<text x="30" y="60" fill="#8a8a8a" font-size="12">exemplo de leitura da dashboard — atualiza a cada 5 s</text>
+<rect x="760" y="24" width="110" height="28" rx="14" fill="none" stroke="#e8622c" stroke-width="1.5"/>
+<circle class="pisca" cx="780" cy="38" r="5" fill="#e8622c"/>
+<text x="792" y="43" fill="#e8622c" font-size="13" font-weight="700" letter-spacing="1.5">AO VIVO</text>
+<g class="surge" style="animation-delay:0.0s">
+<rect x="30" y="78" width="270" height="150" rx="12" fill="#262626" stroke="#333" stroke-width="1"/>
+<text x="48" y="106" fill="#bdbdbd" font-size="12" font-weight="700" letter-spacing="1.2">TEMPERATURA</text>
+<text x="48" y="148" fill="#ffffff" font-size="38" font-weight="700">19,4<tspan fill="#e8622c" font-size="20" dx="4">°C</tspan></text>
+<text x="48" y="170" fill="#8a8a8a" font-size="12">ideal 16–22 °C · <tspan fill="#2e8b5c" font-weight="700">dentro da faixa</tspan></text>
+<rect x="48" y="189.5" width="234" height="19.0" fill="#2e8b5c" opacity=".18"/>
+<polyline class="linha" style="animation-delay:0.3s" points="48.0,201.5 71.4,199.6 94.8,197.1 118.2,194.6 141.6,192.3 165.0,190.8 188.4,192.7 211.8,195.2 235.2,197.4 258.6,198.7 282.0,197.7" fill="none" stroke="#e8622c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle class="pulso" cx="282.0" cy="197.7" r="4.5" fill="#2e8b5c"/>
+</g>
+<g class="surge" style="animation-delay:0.25s">
+<rect x="315" y="78" width="270" height="150" rx="12" fill="#262626" stroke="#333" stroke-width="1"/>
+<text x="333" y="106" fill="#bdbdbd" font-size="12" font-weight="700" letter-spacing="1.2">UMIDADE DO AR</text>
+<text x="333" y="148" fill="#ffffff" font-size="38" font-weight="700">86<tspan fill="#e8622c" font-size="20" dx="4">%</tspan></text>
+<text x="333" y="170" fill="#8a8a8a" font-size="12">ideal 80–90% · <tspan fill="#2e8b5c" font-weight="700">dentro da faixa</tspan></text>
+<rect x="333" y="190.4" width="234" height="17.3" fill="#2e8b5c" opacity=".18"/>
+<polyline class="linha" style="animation-delay:0.55s" points="333.0,202.5 356.4,199.9 379.8,197.3 403.2,194.7 426.6,192.8 450.0,191.7 473.4,193.6 496.8,195.7 520.2,197.6 543.6,198.0 567.0,197.3" fill="none" stroke="#e8622c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle class="pulso" cx="567.0" cy="197.3" r="4.5" fill="#2e8b5c"/>
+</g>
+<g class="surge" style="animation-delay:0.5s">
+<rect x="600" y="78" width="270" height="150" rx="12" fill="#262626" stroke="#d83939" stroke-width="1.5"/>
+<text x="618" y="106" fill="#bdbdbd" font-size="12" font-weight="700" letter-spacing="1.2">UMIDADE DO SUBSTRATO</text>
+<text x="618" y="148" fill="#ffffff" font-size="38" font-weight="700">59,7<tspan fill="#e8622c" font-size="20" dx="4">%</tspan></text>
+<text x="618" y="170" fill="#8a8a8a" font-size="12">ideal 60–65% · <tspan fill="#d83939" font-weight="700">abaixo do mínimo</tspan></text>
+<rect x="618" y="191.7" width="234" height="14.6" fill="#2e8b5c" opacity=".18"/>
+<polyline class="linha" style="animation-delay:0.8s" points="618.0,195.2 641.4,196.4 664.8,197.5 688.2,199.3 711.6,200.8 735.0,202.2 758.4,203.7 781.8,205.1 805.2,206.3 828.6,206.9 852.0,207.2" fill="none" stroke="#e8622c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle class="pulso" cx="852.0" cy="207.2" r="4.5" fill="#d83939"/>
+</g>
+</svg>
