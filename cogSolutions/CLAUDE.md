@@ -55,7 +55,7 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - Nomes de variáveis, funções e textos da interface em português.
 
 ## web-data-viz (site)
-- Fluxo: `public/*.html` (fetch) → `src/routes` → `src/controllers` → `src/models` → `src/database/config.js` (credenciais do `.env`). O `app.js` registra as rotas `/`, `/usuarios`, `/medidas` e `/gerenciamento`.
+- Fluxo: `public/*.html` (fetch) → `src/routes` → `src/controllers` → `src/models` → `src/database/config.js` (credenciais do `.env`). O `app.js` registra as rotas `/`, `/usuarios`, `/medidas`, `/gerenciamento` e `/unidades`.
 - Rodar: o topo do `app.js` escolhe o ambiente (`desenvolvimento` lê `.env.dev`, `producao` lê `.env`). Preencher o arquivo, `npm i`, `npm start` (ou `npm run dev` com nodemon). Porta 3333.
 - O `.env` e o `.env.dev` só são lidos quando o site liga: mudou o arquivo, reinicie o `npm start`.
 
@@ -65,18 +65,19 @@ Projeto de PI da Sprint 3 (SPTech, Grupo 5): monitoramento de temperatura, umida
 - `GET /medidas/grafico-temperatura|grafico-umidade-ar|grafico-umidade-solo/:idEmpresa/:idAmbiente` (últimas 24 leituras, da mais antiga para a mais nova, com `hora` e `valor`)
 - `GET /medidas/historico/:idEmpresa/:idAmbiente/:dias` (100 leituras mais recentes; `dias = 0` sem filtro de data) e `resumo-diario/:idEmpresa/:idAmbiente/:dias`
 - `GET /gerenciamento/usuarios/:idAdmin`, `PUT /gerenciamento/promover/:idAdmin/:idUsuario`, `DELETE /gerenciamento/deletar/:idAdmin/:idUsuario`: o controller confere no banco se `idAdmin` tem `admin = 1` (senão 403) e se o alvo é da mesma empresa (senão 404). Promover põe `admin = 1` e `fk_supervisor = idAdmin`. Deletar passa os subordinados do alvo para o admin, apaga o `Login` e depois o `Usuario`; ninguém deleta a própria conta.
+- `GET /unidades/:idEmpresa`: unidades da empresa (tabela `AmbienteCultivo`, consultada direto, sem view) com `idUnidade`, `nome`, `cidade` e `UF` (do `Endereco`, se houver) e `camaras` (ids das câmaras em produção como texto, ex.: `"1,2"`, ou NULL).
 - Respostas: 200 com lista, 204 sem dados, 500 com a mensagem do MySQL. Valores DECIMAL chegam como texto (use `Number()`).
 
 ## Login e sessão
 - Cadastro (`POST /usuarios/cadastrar`, em `validacaoSenha.js`): `nomeServer`, `emailServer`, `senhaServer` (máx. 50) e `chaveServer` (a `chaveAcesso` da empresa). Cria `Usuario` (admin = 0) e depois `Login`. Erros: 404 chave inválida, 409 e-mail já cadastrado.
 - Login (`POST /usuarios/autenticar`): só `emailServer` e `senhaServer` (a chave não é conferida). 403 se e-mail/senha errados.
-- Sessão no `sessionStorage`: `ID_USUARIO`, `EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`, `ID_EMPRESA`, `ADMIN_USUARIO`. As telas usam `ID_EMPRESA` nas rotas; sem ele, mandam para o login.
+- Sessão no `sessionStorage`: `ID_USUARIO`, `EMAIL_USUARIO`, `NOME_USUARIO`, `EMPRESA_USUARIO`, `ID_EMPRESA`, `ADMIN_USUARIO` e `UNIDADE_SELECIONADA` (unidade escolhida na dashboard). As telas usam `ID_EMPRESA` nas rotas; sem ele, mandam para o login.
 - Usuário de teste: `ana@cogumaster.com.br` / `Teste@123` (admin da Cogumaster, chave `COG-7K2M9X`). Os outros usuários de teste usam a mesma senha.
 
 ## Páginas (public/)
 - `index.html` (site institucional, `site.css`), `login.html` e `cadastro.html` (`cadastro.css`), `dashboard/calculadora.html` (calculadora pública).
 - Dashboard, Histórico e Alertas usam só dados do banco (nada simulado) e se atualizam sozinhas. O HTML tem a estrutura com `id`s; o JS monta o conteúdo.
-- `dashboard/dashboard.html`: `visao-geral.css` + `visao-geral.js`. Câmaras, faixas, cards, gráficos, KPIs e alertas recentes; atualiza a cada 5 s. Câmara crítica quando o desvio passa de metade da largura da faixa.
+- `dashboard/dashboard.html`: `visao-geral.css` + `visao-geral.js`. Select "Unidade" (rota `/unidades`): a tela busca as câmaras e os alertas da empresa como antes e filtra no JS só os da unidade escolhida (`camaraDaUnidade`); se a rota falhar, mostra todas. Câmaras, faixas, cards, gráficos, KPIs e alertas recentes; atualiza a cada 5 s. Câmara crítica quando o desvio passa de metade da largura da faixa.
 - `dashboard/historico.html`: `historico.css` + `dashboard.css` + `historico.js`. Gráficos (últimas 24 leituras, ou média por dia em 7/30 dias), tabela, filtros de câmara e tipo, Exportar CSV; atualiza a cada 10 s.
 - `dashboard/alertas.html`: `dashboard.css` + `alertas.css` + `alertas.js`. Cada alerta é câmara + variável fora da faixa nas últimas 24 h, "Ativo" enquanto a leitura atual está fora e "Resolvido" sozinho quando volta; mais alerta de sensor ativo sem leitura há mais de 5 min. Atualiza a cada 10 s.
 - `dashboard/simulador.html`: calculadora de perdas dentro da área logada (`dashboard.css`; mostra a `calculadora.html?embutido=1` num iframe).
