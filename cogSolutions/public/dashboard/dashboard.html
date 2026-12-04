@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Visão Geral da Unidade 1</title>
+    <title>Dashboard - Visão Geral</title>
     <link rel="icon" href="../assets/icon/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,11 +62,12 @@
 
     <header class="topo">
         <div>
-            <nav class="breadcrumb" aria-label="Você está em">Dashboard / Unidades / Unidade 1</nav>
-            <h1>Visão Geral da Unidade 1</h1>
+            <nav class="breadcrumb" aria-label="Você está em" id="caminhoUnidade">Dashboard / Unidades</nav>
+            <h1 id="tituloUnidade">Visão Geral</h1>
         </div>
-        <select class="select" aria-label="Unidade">
-            <option>Unidade 1</option>
+        <!-- preenchido pelo visao-geral.js com as unidades (AmbienteCultivo) da empresa -->
+        <select class="select" aria-label="Unidade" id="selectUnidade" onchange="trocarUnidade()">
+            <option>Carregando unidades...</option>
         </select>
     </header>
 

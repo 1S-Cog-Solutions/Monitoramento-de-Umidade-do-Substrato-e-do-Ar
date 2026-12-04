@@ -29,6 +29,9 @@ let graficos = {};
 let carregou = false;      // false até a primeira resposta do servidor
 let carregando = false;    // evita duas atualizações ao mesmo tempo
 
+let unidades = [];         // unidades da empresa (tabela AmbienteCultivo, rota /unidades)
+let unidadeSelecionada = sessionStorage.UNIDADE_SELECIONADA || null;  // idUnidade escolhida no select
+
 
 /*FUNCOES DE APOIO*/
 
@@ -266,7 +269,7 @@ function desenharTabela() {
     let html = '';
 
     if (camaras.length == 0) {
-        let aviso = carregou ? 'Nenhuma câmara cadastrada para esta empresa.' : 'Carregando câmaras...';
+        let aviso = carregou ? 'Nenhuma câmara em produção nesta unidade.' : 'Carregando câmaras...';
         document.getElementById('tabelaCamaras').innerHTML = '<tr><td colspan="4">' + aviso + '</td></tr>';
         return;
     }
@@ -673,6 +676,7 @@ function carregarDados() {
 
     let selecionada = camaras[camaraSelecionada];
     let idSelecionado = selecionada != null ? selecionada.idAmbiente : null;
+    let unidadeDaBusca = unidadeSelecionada; // se a unidade mudar no meio da busca, busca de novo
     let novas = [];
 
     buscarJson('/medidas/camaras/' + idEmpresa)
@@ -681,8 +685,11 @@ function carregarDados() {
                 return false; // servidor fora do ar: mantém a tela como está
             }
 
+            // só as câmaras da unidade escolhida no select
             for (let i = 0; i < linhas.length; i++) {
-                novas.push(montarCamara(linhas[i]));
+                if (camaraDaUnidade(linhas[i].idAmbiente)) {
+                    novas.push(montarCamara(linhas[i]));
+                }
             }
 
             let promessas = [];
@@ -694,7 +701,9 @@ function carregarDados() {
             }));
             promessas.push(buscarJson('/medidas/alertas/' + idEmpresa).then(function (resultado) {
                 if (resultado != null) {
-                    alertasRecentes = resultado;
+                    alertasRecentes = resultado.filter(function (alerta) {
+                        return camaraDaUnidade(alerta.idAmbiente);
+                    });
                 }
             }));
 
@@ -718,11 +727,109 @@ function carregarDados() {
                 desenharTudo();
             }
             carregando = false;
+
+            // trocaram a unidade enquanto buscava: busca de novo já com a unidade nova
+            if (unidadeDaBusca != unidadeSelecionada) {
+                carregarDados();
+            }
         })
         .catch(function (erro) {
             console.log('Erro ao atualizar a dashboard:', erro);
             carregando = false;
         });
+}
+
+
+/*UNIDADES (AMBIENTE DE CULTIVO)*/
+
+// unidade escolhida no select (null se a empresa não tem unidades ou a rota falhou)
+function unidadeAtual() {
+    for (let i = 0; i < unidades.length; i++) {
+        if (unidades[i].idUnidade == unidadeSelecionada) {
+            return unidades[i];
+        }
+    }
+    return null;
+}
+
+// true se a câmara pertence à unidade escolhida
+// sem unidades carregadas, mostra todas as câmaras (como era antes do select)
+function camaraDaUnidade(idCamara) {
+    let unidade = unidadeAtual();
+    if (unidade == null) {
+        return true;
+    }
+    if (unidade.camaras == null) {
+        return false; // unidade sem câmara em produção
+    }
+    let ids = String(unidade.camaras).split(',');
+    return ids.indexOf(String(idCamara)) != -1;
+}
+
+function atualizarTituloUnidade() {
+    let unidade = unidadeAtual();
+    if (unidade == null) {
+        document.getElementById('caminhoUnidade').innerHTML = 'Dashboard / Unidades';
+        document.getElementById('tituloUnidade').innerHTML = 'Visão Geral';
+        return;
+    }
+    document.getElementById('caminhoUnidade').innerHTML = 'Dashboard / Unidades / ' + escapar(unidade.nome);
+    document.getElementById('tituloUnidade').innerHTML = 'Visão Geral · ' + escapar(unidade.nome);
+}
+
+function desenharSelectUnidades() {
+    let select = document.getElementById('selectUnidade');
+
+    if (unidades.length == 0) {
+        select.innerHTML = '<option>Nenhuma unidade</option>';
+        select.disabled = true;
+        return;
+    }
+
+    let html = '';
+    for (let i = 0; i < unidades.length; i++) {
+        let u = unidades[i];
+        let texto = u.nome;
+        if (u.cidade != null) {
+            texto += ' — ' + u.cidade + '/' + u.UF;
+        }
+        let marcado = u.idUnidade == unidadeSelecionada ? ' selected' : '';
+        html += '<option value="' + u.idUnidade + '"' + marcado + '>' + escapar(texto) + '</option>';
+    }
+    select.innerHTML = html;
+    select.disabled = false;
+}
+
+// busca as unidades da empresa; se a escolhida antes não existir mais, fica com a primeira
+function carregarUnidades() {
+    return buscarJson('/unidades/' + idEmpresa).then(function (lista) {
+        unidades = lista != null ? lista : [];
+
+        if (unidades.length > 0 && unidadeAtual() == null) {
+            unidadeSelecionada = unidades[0].idUnidade;
+        }
+        if (unidadeSelecionada != null) {
+            sessionStorage.UNIDADE_SELECIONADA = unidadeSelecionada;
+        }
+
+        desenharSelectUnidades();
+        atualizarTituloUnidade();
+    });
+}
+
+// chamada pelo onchange do select: limpa a tela e busca as câmaras da unidade nova
+function trocarUnidade() {
+    unidadeSelecionada = document.getElementById('selectUnidade').value;
+    sessionStorage.UNIDADE_SELECIONADA = unidadeSelecionada;
+    atualizarTituloUnidade();
+
+    camaras = [];
+    alertasRecentes = [];
+    camaraSelecionada = 0;
+    carregou = false;
+    desenharTudo();
+
+    carregarDados();
 }
 
 
@@ -748,5 +855,6 @@ for (let i = 0; i < variaveis.length; i++) {
 }
 
 desenharTudo();
-carregarDados();
+// primeiro as unidades (para saber quais câmaras mostrar), depois os dados
+carregarUnidades().then(carregarDados);
 setInterval(carregarDados, 5000);
