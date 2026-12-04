@@ -18,6 +18,7 @@ var indexRouter = require("./src/routes/index");
 var usuarioRouter = require("./src/routes/usuarios");
 var medidasRouter = require("./src/routes/medidas");
 var gerenciamentoRouter = require("./src/routes/gerenciamento");
+var unidadesRouter = require("./src/routes/unidades");
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
@@ -29,6 +30,7 @@ app.use("/", indexRouter);
 app.use("/usuarios", usuarioRouter);
 app.use("/medidas", medidasRouter);
 app.use("/gerenciamento", gerenciamentoRouter);
+app.use("/unidades", unidadesRouter);
 
 app.listen(PORTA_APP, function () {
     console.log("\nBem-vindo à CogSolutions! 🍄");
