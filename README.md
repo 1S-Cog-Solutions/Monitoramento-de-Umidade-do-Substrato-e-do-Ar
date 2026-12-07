@@ -94,21 +94,22 @@ Este projeto propõe um **sistema de monitoramento** (não de automação) com s
 
 ```mermaid
 erDiagram
-    Empresa ||--o{ Empresa : "matriz / filial"
+    Empresa ||--o{ Empresa : "responsavéis pelo cultivo"
     Empresa ||--o{ Usuario : emprega
     Usuario ||--|| login : acessa
-    Empresa ||--o{ Endereco : possui
-    Empresa ||--o{ Parametro : "define faixas"
     Empresa ||--o{ ambienteCultivo : "tem câmaras"
-    ambienteCultivo ||--o{ lote : "ciclos"
+    ambienteCultivo ||--o{ Câmara : "ciclos"
     ambienteCultivo ||--o{ sensor : instala
+    ambienteCUltivo ||--o{ Endereco : possui
+    faseCultivo ||--o{ Parametro : "define faixas por fase"
+    Câmara || --o{ está em uma fase do cultivo
     sensor ||--o{ leitura : registra
 
     leitura {
         int id_leitura PK
         int fkSensor FK
         decimal umidadeAr
-        decimal umidadeSolo
+        decimal umidadeSubstrato
         decimal Temperatura
         timestamp dtHora
     }
@@ -192,7 +193,7 @@ cogSolutions/
 
 | | |
 |---|---|
-| 📄 Documentação do projeto | [Documento em Docs](https://bandteccom-my.sharepoint.com/:w:/g/personal/enzo_bento_sptech_school/IQAN4ZuB5iQDT5Slp7y-Jzm6AeEP08f_hE3fA4Waf_6eVE8?e=tI92Vh) |
+| 📄 Documentação do projeto | [Documento em Docs](https://bandteccom-my.sharepoint.com/:w:/g/personal/christian_correia_sptech_school/cQrp_D-JbJSdQ5RwsEM25qYREgUBN6-UYbKmegrnsRINcBklUQ) |
 | 🎨 Slide de apresentação | [Canva](https://canva.link/lzc4q4bkl9rcixh) |
 | 🗂️ Organização do projeto | [Trello](https://trello.com/b/cUBY6c0U/cog-solutions) |
 | 🔧 Montagem do Arduino | [Tinkercad](https://www.tinkercad.com/things/l5auWBOuWrV/editel?returnTo=%2Fdashboard&sharecode=yHCSTdkNJi3PoDbMhmVLzr81HFQQGqiRWNctGYehJwU) |
