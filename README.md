@@ -93,7 +93,7 @@ Este projeto propõe um **sistema de monitoramento** (não de automação) com s
 ## 🗄️ Banco de dados
 
 ```mermaid
-erDiagram
+DerDiagram
     Empresa ||--o{ Empresa : "responsavéis pelo cultivo"
     Empresa ||--o{ Usuario : emprega
     Usuario ||--|| login : acessa
@@ -101,8 +101,8 @@ erDiagram
     ambienteCultivo ||--o{ Câmara : "ciclos"
     ambienteCultivo ||--o{ sensor : instala
     ambienteCUltivo ||--o{ Endereco : possui
-    faseCultivo ||--o{ Parametro : "define faixas por fase"
-    Câmara || --o{ está em uma fase do cultivo
+    faseCultivo ||--o{ Camara : "define fase atual"
+    faseCultivo ||--o{ Parametro : "possui parametros"
     sensor ||--o{ leitura : registra
 
     leitura {
